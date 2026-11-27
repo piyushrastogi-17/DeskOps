@@ -1,6 +1,9 @@
-
+import { TicketStatus } from "@prisma/client";
 import * as ticketRepository from "./ticket.repository";
 import type { CreateTicketInput } from "./ticket.validation";
+import { allowedTransitions } from "./ticket.state-machine";
+
+
 
 export async function createTicket(
   organizationId: string,
@@ -27,4 +30,36 @@ export async function getTicket(
   }
 
   return ticket;
+}
+
+export async function transitionTicket(
+  organizationId: string,
+  ticketId: string,
+  actorId: string,
+  newStatus: TicketStatus,
+  reasonCode?: string,
+) {
+  return ticketRepository.transitionTicket(
+    organizationId,
+    ticketId,
+    actorId,
+    newStatus,
+    allowedTransitions,
+    reasonCode,
+  );
+}
+
+
+export async function assignTicket(
+  organizationId: string,
+  ticketId: string,
+  technicianId: string,
+  actorId: string,
+) {
+  return ticketRepository.assignTicket(
+    organizationId,
+    ticketId,
+    technicianId,
+    actorId,
+  );
 }

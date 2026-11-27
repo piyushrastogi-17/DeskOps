@@ -1,6 +1,6 @@
 
 import { z } from "zod";
-import { TicketPriority } from "@prisma/client";
+import { TicketPriority, TicketStatus  } from "@prisma/client";
 
 export const createTicketSchema = z.object({
   title: z
@@ -21,3 +21,8 @@ export const createTicketSchema = z.object({
 export type CreateTicketInput = z.infer<
   typeof createTicketSchema
 >;
+
+export const updateTicketStatusSchema = z.object({
+  status: z.nativeEnum(TicketStatus),
+  reasonCode: z.string().trim().max(100).optional(),
+}).strict();

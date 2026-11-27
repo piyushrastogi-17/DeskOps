@@ -1,8 +1,8 @@
-
+import { createTicketSchema, updateTicketStatusSchema } from "./ticket.validation";
 import type { Request, Response, NextFunction } from "express";
 
 import * as ticketService from "./ticket.service";
-import { createTicketSchema } from "./ticket.validation";
+
 
 export async function createTicket(
   req: Request,
@@ -54,6 +54,145 @@ export async function listTickets(
       data: tickets,
     });
   } catch (error) {
+    return next(error);
+  }
+}
+
+export async function updateTicketStatus(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const validation = updateTicketStatusSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: "Validation failed.",
+          details: validation.error.flatten(),
+        },
+      });
+    }
+
+    const { organizationId, userId } = req.auth!;
+    const ticket = await ticketService.transitionTicket(
+      organizationId,
+      req.params.ticketId as string,
+      userId,
+      validation.data.status,
+      validation.data.reasonCode,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Ticket status updated successfully.",
+      data: ticket,
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message.startsWith("Invalid status transition:")) {
+        return res.status(400).json({
+          success: false,
+          error: { message: error.message },
+        });
+      }
+
+      if (error.message === "Ticket not found.") {
+        return res.status(404).json({
+          success: false,
+          error: { message: error.message },
+        });
+      }
+    }
+
+    return next(error);
+  }
+}
+
+export async function getTicket(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const organizationId = req.tenant!.organizationId;
+    const ticketId = req.params.ticketId as string;
+
+    const ticket = await ticketService.getTicket(
+      organizationId,
+      ticketId,
+    );
+
+    return res.status(200).json({
+      success: true,
+      data: ticket,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "Ticket not found.") {
+      return res.status(404).json({
+        success: false,
+        error: { message: "Ticket not found." },
+      });
+    }
+
+    return next(error);
+  }
+}
+
+
+export async function assignTicket(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const { organizationId, userId } = req.auth!;
+    const { technicianId } = req.body;
+    const ticketId = req.params.ticketId as string;
+
+    if (typeof technicianId !== "string" || !technicianId.trim()) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: "A valid technicianId is required.",
+        },
+      });
+    }
+
+    const ticket = await ticketService.assignTicket(
+      organizationId,
+      ticketId,
+      technicianId,
+      userId,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Ticket assigned successfully.",
+      data: ticket,
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === "Technician not found.") {
+        return res.status(404).json({
+          success: false,
+          error: { message: error.message },
+        });
+      }
+
+      if (
+        error.message ===
+        "Ticket is already assigned or is not eligible for assignment."
+      ) {
+        return res.status(409).json({
+          success: false,
+          error: { message: error.message },
+        });
+      }
+    }
+
     return next(error);
   }
 }
