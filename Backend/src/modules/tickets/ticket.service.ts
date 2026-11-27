@@ -3,8 +3,6 @@ import * as ticketRepository from "./ticket.repository";
 import type { CreateTicketInput } from "./ticket.validation";
 import { allowedTransitions } from "./ticket.state-machine";
 
-
-
 export async function createTicket(
   organizationId: string,
   input: CreateTicketInput,
@@ -49,7 +47,6 @@ export async function transitionTicket(
   );
 }
 
-
 export async function assignTicket(
   organizationId: string,
   ticketId: string,
@@ -60,6 +57,24 @@ export async function assignTicket(
     organizationId,
     ticketId,
     technicianId,
+    actorId,
+  );
+}
+
+export async function mergeTickets(
+  organizationId: string,
+  duplicateTicketId: string,
+  originalTicketId: string,
+  actorId: string,
+) {
+  if (duplicateTicketId === originalTicketId) {
+    throw new Error("A ticket cannot be merged into itself.");
+  }
+
+  return ticketRepository.mergeTickets(
+    organizationId,
+    duplicateTicketId,
+    originalTicketId,
     actorId,
   );
 }

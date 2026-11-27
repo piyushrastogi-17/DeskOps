@@ -271,3 +271,124 @@ export async function assignTicket(
     });
   });
 }
+
+
+export async function mergeTickets(
+  organizationId: string,
+  duplicateTicketId: string,
+  originalTicketId: string,
+  actorId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    if (duplicateTicketId === originalTicketId) {
+      throw new Error("A ticket cannot be merged into itself.");
+    }
+
+    // Fetch both tickets within the same organization.
+    const duplicateTicket = await tx.ticket.findFirst({
+      where: {
+        id: duplicateTicketId,
+        organizationId,
+      },
+    });
+
+    const originalTicket = await tx.ticket.findFirst({
+      where: {
+        id: originalTicketId,
+        organizationId,
+      },
+    });
+
+    if (!duplicateTicket || !originalTicket) {
+      throw new Error("One or both tickets not found.");
+    }
+
+    // Prevent merging tickets that are already merged.
+    if (duplicateTicket.mergedIntoId) {
+      throw new Error("This duplicate ticket has already been merged.");
+    }
+
+    if (originalTicket.mergedIntoId) {
+      throw new Error("Cannot merge into an already merged ticket.");
+    }
+
+    // Transfer comments from the duplicate to the original.
+    await tx.comment.updateMany({
+      where: {
+        ticketId: duplicateTicketId,
+        organizationId,
+      },
+      data: {
+        ticketId: originalTicketId,
+      },
+    });
+
+    // Transfer watchers, ignoring users who already watch the original.
+    const duplicateWatchers = await tx.watcher.findMany({
+      where: {
+        ticketId: duplicateTicketId,
+        organizationId,
+      },
+      select: {
+        userId: true,
+      },
+    });
+
+    if (duplicateWatchers.length > 0) {
+      await tx.watcher.createMany({
+        data: duplicateWatchers.map((watcher) => ({
+          organizationId,
+          ticketId: originalTicketId,
+          userId: watcher.userId,
+        })),
+        skipDuplicates: true,
+      });
+    }
+
+    // Remove the old watcher records after transfer.
+    await tx.watcher.deleteMany({
+      where: {
+        ticketId: duplicateTicketId,
+        organizationId,
+      },
+    });
+
+    // Close and mark the duplicate as merged.
+    const updateResult = await tx.ticket.updateMany({
+      where: {
+        id: duplicateTicketId,
+        organizationId,
+        mergedIntoId: null,
+        status: duplicateTicket.status,
+      },
+      data: {
+        status: TicketStatus.CLOSED,
+        mergedIntoId: originalTicketId,
+      },
+    });
+
+    if (updateResult.count !== 1) {
+      throw new Error("Ticket merge failed due to a concurrent update.");
+    }
+
+    // Record the merge for auditing.
+    await tx.ticketEvent.create({
+      data: {
+        organizationId,
+        ticketId: duplicateTicketId,
+        actorId,
+        eventType: "TICKET_MERGED",
+        previousStatus: duplicateTicket.status,
+        newStatus: TicketStatus.CLOSED,
+        reasonCode: `MERGED_INTO:${originalTicketId}`,
+      },
+    });
+
+    return tx.ticket.findFirst({
+      where: {
+        id: duplicateTicketId,
+        organizationId,
+      },
+    });
+  });
+}

@@ -200,3 +200,73 @@ export async function assignTicket(
     return next(error);
   }
 }
+
+
+export async function mergeTickets(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const { organizationId, userId } = req.auth!;
+    const duplicateTicketId = req.params.ticketId as string;
+    const { originalTicketId } = req.body;
+
+    if (
+      typeof originalTicketId !== "string" ||
+      !originalTicketId.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: "A valid originalTicketId is required.",
+        },
+      });
+    }
+
+    const ticket = await ticketService.mergeTickets(
+      organizationId,
+      duplicateTicketId,
+      originalTicketId,
+      userId,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Duplicate ticket merged successfully.",
+      data: ticket,
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (
+        error.message === "A ticket cannot be merged into itself." ||
+        error.message === "This duplicate ticket has already been merged." ||
+        error.message === "Cannot merge into an already merged ticket."
+      ) {
+        return res.status(400).json({
+          success: false,
+          error: { message: error.message },
+        });
+      }
+
+      if (error.message === "One or both tickets not found.") {
+        return res.status(404).json({
+          success: false,
+          error: { message: error.message },
+        });
+      }
+
+      if (
+        error.message ===
+        "Ticket merge failed due to a concurrent update."
+      ) {
+        return res.status(409).json({
+          success: false,
+          error: { message: error.message },
+        });
+      }
+    }
+
+    return next(error);
+  }
+}
