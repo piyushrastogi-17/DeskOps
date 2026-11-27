@@ -511,3 +511,9 @@ Target: 70% coverage on services, all tests in CI.
 **Client-specific rule (FR-1.08)**
 
 The 7-day reopen limit and fixed reason list are specified in Section 4.3 and enforced in the reopen transition (Section 5). They are covered by the reopen tests in the table above, which also include a Technician denial and the merged-ticket case.
+## Greenfield Client-Specific Rule (FR-1.08)
+- A ticket can only be reopened within 7 days of its resolution.
+- Every reopen must include a reason code selected from a fixed, predefined list.
+- Reopening a ticket after the 7-day window must be rejected.
+- Reopening without a valid reason code must be rejected.
+- Automated tests must verify both valid and invalid reopen scenarios.

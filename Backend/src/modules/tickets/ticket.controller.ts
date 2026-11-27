@@ -1,8 +1,8 @@
+
 import { createTicketSchema, updateTicketStatusSchema } from "./ticket.validation";
 import type { Request, Response, NextFunction } from "express";
 
 import * as ticketService from "./ticket.service";
-
 
 export async function createTicket(
   req: Request,
@@ -77,6 +77,7 @@ export async function updateTicketStatus(
     }
 
     const { organizationId, userId } = req.auth!;
+
     const ticket = await ticketService.transitionTicket(
       organizationId,
       req.params.ticketId as string,
@@ -92,7 +93,11 @@ export async function updateTicketStatus(
     });
   } catch (error) {
     if (error instanceof Error) {
-      if (error.message.startsWith("Invalid status transition:")) {
+      if (
+        error.message.startsWith("Invalid status transition:") ||
+        error.message === "Ticket can only be reopened within 7 days of resolution." ||
+        error.message === "A valid reason code is required to reopen a ticket."
+      ) {
         return res.status(400).json({
           success: false,
           error: { message: error.message },
@@ -140,7 +145,6 @@ export async function getTicket(
     return next(error);
   }
 }
-
 
 export async function assignTicket(
   req: Request,

@@ -1,4 +1,3 @@
-
 import {
   Prisma,
   TicketPriority,
@@ -124,7 +123,37 @@ export async function transitionTicket(
       );
     }
 
-    // Atomically update only if the status hasn't changed.
+    // Greenfield rule: reopening is allowed only within 7 days.
+    if (
+      ticket.status === TicketStatus.RESOLVED &&
+      newStatus === TicketStatus.IN_PROGRESS
+    ) {
+      const sevenDaysInMs = 7 * 24 * 60 * 60 * 1000;
+
+      if (
+        !ticket.resolvedAt ||
+        Date.now() - ticket.resolvedAt.getTime() > sevenDaysInMs
+      ) {
+        throw new Error(
+          "Ticket can only be reopened within 7 days of resolution.",
+        );
+      }
+
+      const validReasonCodes = [
+        "ISSUE_NOT_FIXED",
+        "ISSUE_RECURRED",
+        "INCORRECT_RESOLUTION",
+        "OTHER",
+      ];
+
+      if (!reasonCode || !validReasonCodes.includes(reasonCode)) {
+        throw new Error(
+          "A valid reason code is required to reopen a ticket.",
+        );
+      }
+    }
+
+    // Atomically update only if the ticket hasn't changed.
     const result = await tx.ticket.updateMany({
       where: {
         id: ticketId,
@@ -134,10 +163,18 @@ export async function transitionTicket(
       data: {
         status: newStatus,
         ...(newStatus === TicketStatus.RESOLVED
-          ? { resolvedAt: new Date() }
+          ? {
+              resolvedAt: new Date(),
+              reopenUntil: new Date(
+                Date.now() + 7 * 24 * 60 * 60 * 1000,
+              ),
+            }
           : ticket.status === TicketStatus.RESOLVED &&
               newStatus === TicketStatus.IN_PROGRESS
-            ? { resolvedAt: null }
+            ? {
+                resolvedAt: null,
+                reopenUntil: null,
+              }
             : {}),
       },
     });
@@ -170,7 +207,6 @@ export async function transitionTicket(
     });
   });
 }
-
 
 export async function assignTicket(
   organizationId: string,

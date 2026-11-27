@@ -1,6 +1,12 @@
-
 import { z } from "zod";
-import { TicketPriority, TicketStatus  } from "@prisma/client";
+import { TicketPriority, TicketStatus } from "@prisma/client";
+
+export const REOPEN_REASON_CODES = [
+  "ISSUE_NOT_FIXED",
+  "ISSUE_RECURRED",
+  "INCORRECT_RESOLUTION",
+  "OTHER",
+] as const;
 
 export const createTicketSchema = z.object({
   title: z
@@ -24,5 +30,5 @@ export type CreateTicketInput = z.infer<
 
 export const updateTicketStatusSchema = z.object({
   status: z.nativeEnum(TicketStatus),
-  reasonCode: z.string().trim().max(100).optional(),
+  reasonCode: z.enum(REOPEN_REASON_CODES).optional(),
 }).strict();
