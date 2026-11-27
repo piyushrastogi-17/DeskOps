@@ -4,7 +4,9 @@ import "./config/env";
 import express from "express";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+import { ZodError } from "zod";
 
+import commentRoutes from "./modules/comments/comment.routes";
 import corsMiddleware from "./config/cors";
 import authRoutes from "./modules/auth/auth.routes";
 import ticketRoutes from "./modules/tickets/ticket.routes";
@@ -25,6 +27,7 @@ app.get("/api/v1/health", (_req, res) => {
 
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/tickets", ticketRoutes);
+app.use("/api/v1/comments", commentRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({
@@ -33,6 +36,7 @@ app.use((_req, res) => {
   });
 });
 
+// Centralized error handler
 app.use(
   (
     error: Error,
@@ -40,9 +44,22 @@ app.use(
     res: express.Response,
     _next: express.NextFunction,
   ) => {
+    if (error instanceof ZodError) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: "Validation failed.",
+          details: error.issues.map((issue) => ({
+            field: issue.path.join("."),
+            message: issue.message,
+          })),
+        },
+      });
+    }
+
     console.error(error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       error: { message: "Internal server error." },
     });

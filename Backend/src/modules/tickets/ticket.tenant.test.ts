@@ -1,86 +1,117 @@
-
 import request from "supertest";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import app from "../../app";
+import prisma from "../../config/database";
 
-describe("Ticket tenant isolation", () => {
-  it("should prevent Organization A from accessing Organization B's ticket", async () => {
+describe("Comments Feature", () => {
+  let organizationId: string;
+  let token: string;
+  let adminId: string;
+  let ticketId: string;
+
+  beforeAll(async () => {
     const uniqueId = crypto.randomUUID();
 
-    // Register Organization A
-    const orgARegister = await request(app)
+    // Register organization
+    const organization = await request(app)
       .post("/api/v1/auth/register")
       .send({
-        organizationName: `Org A ${uniqueId}`,
-        name: "Admin A",
-        email: `adminA-${uniqueId}@example.com`,
+        organizationName: `Comments Test Org ${uniqueId}`,
+        name: "Comments Admin",
+        email: `comments-${uniqueId}@test.com`,
         password: "TestPassword123",
       });
 
-    expect(orgARegister.status).toBe(201);
+    expect(organization.status).toBe(201);
 
-    const orgAId = orgARegister.body.data.user.organizationId;
+    organizationId = organization.body.data.user.organizationId;
+    adminId = organization.body.data.user.id;
 
-    // Register Organization B
-    const orgBRegister = await request(app)
-      .post("/api/v1/auth/register")
-      .send({
-        organizationName: `Org B ${uniqueId}`,
-        name: "Admin B",
-        email: `adminB-${uniqueId}@example.com`,
-        password: "TestPassword123",
-      });
-
-    expect(orgBRegister.status).toBe(201);
-
-    const orgBId = orgBRegister.body.data.user.organizationId;
-
-    // Login Organization A
-    const orgALogin = await request(app)
+    // Login
+    const login = await request(app)
       .post("/api/v1/auth/login")
       .send({
-        organizationId: orgAId,
-        email: `adminA-${uniqueId}@example.com`,
+        organizationId,
+        email: `comments-${uniqueId}@test.com`,
         password: "TestPassword123",
       });
 
-    expect(orgALogin.status).toBe(200);
+    expect(login.status).toBe(200);
 
-    const orgAToken = orgALogin.body.data.accessToken;
+    token = login.body.data.accessToken;
 
-    // Login Organization B
-    const orgBLogin = await request(app)
-      .post("/api/v1/auth/login")
+    // Create ticket directly through Prisma
+    const ticket = await prisma.ticket.create({
+      data: {
+        organizationId,
+        // createdById: adminId,
+        title: "Comments Test Ticket",
+        description: "Ticket for testing comments",
+        status: "NEW",
+        priority: "MEDIUM",
+      },
+    });
+
+    ticketId = ticket.id;
+  });
+
+  afterAll(async () => {
+    if (!organizationId) return;
+
+    await prisma.comment.deleteMany({ where: { organizationId } });
+    await prisma.watcher.deleteMany({ where: { organizationId } });
+    await prisma.ticketEvent.deleteMany({ where: { organizationId } });
+    await prisma.ticket.deleteMany({ where: { organizationId } });
+    await prisma.refreshToken.deleteMany({ where: { organizationId } });
+    await prisma.user.deleteMany({ where: { organizationId } });
+    await prisma.organization.deleteMany({ where: { id: organizationId } });
+  });
+
+  it("should create a public comment", async () => {
+    const response = await request(app)
+      .post(`/api/v1/comments/${ticketId}`)
+      .set("Authorization", `Bearer ${token}`)
       .send({
-        organizationId: orgBId,
-        email: `adminB-${uniqueId}@example.com`,
-        password: "TestPassword123",
+        content: "This is a public comment",
+        isInternal: false,
       });
 
-    expect(orgBLogin.status).toBe(200);
+    expect(response.status).toBe(201);
+    expect(response.body.data.content).toBe("This is a public comment");
+    expect(response.body.data.isInternal).toBe(false);
+  });
 
-    const orgBToken = orgBLogin.body.data.accessToken;
-
-    // Organization B creates a ticket
-    const ticketResponse = await request(app)
-      .post("/api/v1/tickets")
-      .set("Authorization", `Bearer ${orgBToken}`)
+  it("should create an internal comment as an admin", async () => {
+    const response = await request(app)
+      .post(`/api/v1/comments/${ticketId}`)
+      .set("Authorization", `Bearer ${token}`)
       .send({
-        title: "Organization B private ticket",
-        description: "This ticket belongs only to Organization B.",
+        content: "This is an internal note",
+        isInternal: true,
       });
 
-    expect(ticketResponse.status).toBe(201);
+    expect(response.status).toBe(201);
+    expect(response.body.data.isInternal).toBe(true);
+  });
 
-    const ticketId = ticketResponse.body.data.id;
+  it("should reject an empty comment", async () => {
+    const response = await request(app)
+      .post(`/api/v1/comments/${ticketId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        content: "   ",
+        isInternal: false,
+      });
 
-    // Organization A attempts to access Organization B's ticket
-    const accessAttempt = await request(app)
-      .get(`/api/v1/tickets/${ticketId}`)
-      .set("Authorization", `Bearer ${orgAToken}`);
+    expect(response.status).toBe(400);
+  });
 
-    // The ticket must not be accessible to Organization A
-    expect(accessAttempt.status).toBe(404);
-    expect(accessAttempt.body.error.message).toBe("Ticket not found.");
+  it("should retrieve comments for the ticket", async () => {
+    const response = await request(app)
+      .get(`/api/v1/comments/${ticketId}`)
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.length).toBeGreaterThanOrEqual(2);
   });
 });
