@@ -97,3 +97,141 @@ export async function deleteTicket(
 
   return result.count === 1;
 }
+
+export async function transitionTicket(
+  organizationId: string,
+  ticketId: string,
+  actorId: string,
+  newStatus: TicketStatus,
+  allowedTransitions: Record<TicketStatus, TicketStatus[]>,
+  reasonCode?: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    const ticket = await tx.ticket.findFirst({
+      where: {
+        id: ticketId,
+        organizationId,
+      },
+    });
+
+    if (!ticket) {
+      throw new Error("Ticket not found.");
+    }
+
+    if (!allowedTransitions[ticket.status].includes(newStatus)) {
+      throw new Error(
+        `Invalid status transition: ${ticket.status} -> ${newStatus}`,
+      );
+    }
+
+    // Atomically update only if the status hasn't changed.
+    const result = await tx.ticket.updateMany({
+      where: {
+        id: ticketId,
+        organizationId,
+        status: ticket.status,
+      },
+      data: {
+        status: newStatus,
+        ...(newStatus === TicketStatus.RESOLVED
+          ? { resolvedAt: new Date() }
+          : ticket.status === TicketStatus.RESOLVED &&
+              newStatus === TicketStatus.IN_PROGRESS
+            ? { resolvedAt: null }
+            : {}),
+      },
+    });
+
+    if (result.count === 0) {
+      throw new Error("Ticket status changed concurrently. Please retry.");
+    }
+
+    await tx.ticketEvent.create({
+      data: {
+        organizationId,
+        ticketId,
+        actorId,
+        eventType:
+          ticket.status === TicketStatus.RESOLVED &&
+          newStatus === TicketStatus.IN_PROGRESS
+            ? "TICKET_REOPENED"
+            : "STATUS_CHANGED",
+        previousStatus: ticket.status,
+        newStatus,
+        reasonCode,
+      },
+    });
+
+    return tx.ticket.findFirst({
+      where: {
+        id: ticketId,
+        organizationId,
+      },
+    });
+  });
+}
+
+
+export async function assignTicket(
+  organizationId: string,
+  ticketId: string,
+  technicianId: string,
+  actorId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    // Verify that the technician belongs to this organization
+    // and is actually a technician.
+    const technician = await tx.user.findFirst({
+      where: {
+        id: technicianId,
+        organizationId,
+        role: "TECHNICIAN",
+        isActive: true,
+      },
+    });
+
+    if (!technician) {
+      throw new Error("Technician not found.");
+    }
+
+    // Atomically assign only an unassigned TRIAGED ticket.
+    const result = await tx.ticket.updateMany({
+      where: {
+        id: ticketId,
+        organizationId,
+        status: TicketStatus.TRIAGED,
+        assignedToId: null,
+      },
+      data: {
+        assignedToId: technicianId,
+        status: TicketStatus.ASSIGNED,
+      },
+    });
+
+    if (result.count === 0) {
+      throw new Error(
+        "Ticket is already assigned or is not eligible for assignment.",
+      );
+    }
+
+    // Record the assignment as a ticket status event.
+    await tx.ticketEvent.create({
+      data: {
+        organizationId,
+        ticketId,
+        actorId,
+        eventType: "STATUS_CHANGED",
+        previousStatus: TicketStatus.TRIAGED,
+        newStatus: TicketStatus.ASSIGNED,
+        reasonCode: "TICKET_ASSIGNED",
+      },
+    });
+
+    return tx.ticket.findFirst({
+      where: {
+        id: ticketId,
+        organizationId,
+      },
+    });
+  });
+}
