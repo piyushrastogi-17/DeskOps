@@ -1,22 +1,29 @@
+@import "tailwindcss";
 
-:root {
-  font-family: Arial, sans-serif;
-  color: #1f2937;
-  background: #f4f6f9;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+/* DeskOps brand tokens, matching the "DeskOps Brand" variables in Figma. */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-primary-50: #f0fdfa;
+  --color-primary-100: #ccfbf1;
+  --color-primary-500: #14b8a6;
+  --color-primary-600: #0f766e;
+  --color-primary-700: #115e59;
+
+  --color-accent-500: #f59e0b;
+
+  --color-ink: #1f2937;
+  --color-muted: #6b7280;
+  --color-border: #d1d5db;
+  --color-canvas: #f4f6f9;
+  --color-surface: #ffffff;
+
+  --color-danger: #dc2626;
+  --color-success: #16a34a;
 }
 
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-}
-
-h1, h2, p {
-  color: #1f2937;
+@layer base {
+  body {
+    @apply min-h-screen min-w-[320px] bg-canvas font-sans text-ink antialiased;
+  }
 }
