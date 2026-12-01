@@ -123,7 +123,7 @@ export async function transitionTicket(
       );
     }
 
-    // Greenfield rule: reopening is allowed only within 7 days.
+    // Haldora Suites rule (FR-1.08): reopening is allowed only within 7 days.
     if (
       ticket.status === TicketStatus.RESOLVED &&
       newStatus === TicketStatus.IN_PROGRESS

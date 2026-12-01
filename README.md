@@ -9,7 +9,7 @@ The Phase 1 focus is the **Ticketing Core**: ticket management, controlled statu
 
 - **Authentication and tenant-aware access:** Backend authentication and tenant-context middleware.
 - **Ticket lifecycle:** Controlled ticket status transitions.
-- **Greenfield client rule:** Resolved tickets can be reopened within seven days with a mandatory reason code.
+- **Haldora Suites client rule:** Resolved tickets can be reopened within seven days with a mandatory reason code.
 - **Comments:** Public comments and staff-only internal comments.
 - **Duplicate ticket merge (CR-1):** Merge duplicate tickets into an original ticket, transfer comments and watchers, and close the duplicate.
 - **API validation:** Request validation using Zod.
@@ -68,7 +68,7 @@ Ticket statuses include:
 
 Transitions are controlled by the ticket workflow.
 
-### 2. Greenfield Reopening Rule
+### 2. Haldora Suites Reopening Rule
 
 Resolved tickets can be reopened within seven days, subject to the implemented rule and a mandatory reason code.
 
@@ -78,6 +78,8 @@ Supported reason codes:
 - `ISSUE_RECURRED`
 - `INCORRECT_RESOLUTION`
 - `OTHER`
+
+These are the codes the API accepts today. The agreed list is `NOT_FIXED`, `CAME_BACK`, `PARTLY_DONE`, `CAUSED_NEW_PROBLEM` and `MARKED_RESOLVED_BY_MISTAKE` (design doc §4.3 and §4.9); the code will be updated to match.
 
 ### 3. Comments
 
@@ -197,7 +199,7 @@ The change request consolidates duplicate tickets into an original ticket.
 
 ## Project Status
 
-Phase 1 development includes the ticketing workflow, Greenfield reopening rule, comments, and duplicate-ticket merge.
+Phase 1 development includes the ticketing workflow, Haldora Suites reopening rule, comments, and duplicate-ticket merge.
 
 Deployment URLs, production release status, complete API documentation, and additional acceptance-test evidence should be added once verified.
 
