@@ -41,6 +41,9 @@ Work towards **v1.0.0**, Phase 1: Ticketing Core (release due 7 Dec 2026).
   agreed reasons. It returns to the same technician, or to TRIAGED if they are inactive.
   Covered by automated tests.
 - **Allowed actions:** ticket detail returns `allowedActions` for the signed-in user.
+- **Technician list:** `GET /users?role=TECHNICIAN` for staff and Org Admin (names only).
+- **Sample data (D-1.2):** `npm run db:seed` creates "Haldora Suites (sample)" with one
+  login per role.
 - **Merge duplicates (CR-1):** the duplicate closes, and its comments and watchers move
   to the original, in one transaction. Covered by an automated test.
 - **Comments (FR-1.07):** public and internal comments, with internal comments hidden

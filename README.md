@@ -135,7 +135,16 @@ docker compose up -d
 npx prisma migrate dev
 ```
 
-### 6. Start the backend
+### 6. Create the sample logins (optional)
+
+Creates "Haldora Suites (sample)" with an admin, staff, technician and resident login,
+and prints the organisation ID and emails. Set `SEED_PASSWORD` in `.env` first.
+
+```bash
+npm run db:seed
+```
+
+### 7. Start the backend
 
 ```bash
 npm run dev

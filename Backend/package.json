@@ -9,6 +9,7 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma skills sync || exit 0",
+    "db:seed": "tsx prisma/seed.ts",
     "test": "vitest run src"
   },
   "keywords": [],
