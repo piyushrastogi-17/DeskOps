@@ -16,12 +16,12 @@ This document specifies how DeskOps Phase 1  models organisations, runs the tick
 **Assumptions**
 
 * One Express service in three layers (routes, services, repositories), PostgreSQL via Prisma, Redis for queues.
-* Greenfield Facilities is the seed tenant (6 properties, about 2,000 units, 60 technicians). Seed data is labelled sample data.
+* Our team's client, Haldora Suites Pvt Ltd (4 buildings, about 620 apartments, in Pune), is the seed tenant. Greenfield Facilities is the PRD's base client and is not used as our tenant. Seed data is labelled sample data.
 * SLA timers arrive in Phase 2, but the schema leaves room for them: a ticket has a priority and category now.
 
 **Client-specific rule**
 
-Our client is a serviced apartment company. Its extra rule has two parts: a resolved ticket can be reopened only within 7 days of being marked resolved, and whoever reopens it must pick one reason from a fixed list. The rule is the same for every role, including Org Admin; after 7 days staff create a new ticket. It is specified in Section 4.3, shapes the reopen transition in Section 5, and is covered by automated tests (Section 10).
+Our client is Haldora Suites Pvt Ltd, a serviced apartment company. Its extra rule has two parts: a resolved ticket can be reopened only within 7 days of being marked resolved, and whoever reopens it must pick one reason from a fixed list. The rule is the same for every role, including Org Admin; after 7 days staff create a new ticket. It is specified in Section 4.3, shapes the reopen transition in Section 5, and is covered by automated tests (Section 10).
 
 ## 2. Architecture and tenancy
 
@@ -57,7 +57,7 @@ A facilities company is a tenant (Organisation). Properties, units, residents, s
 
 | Entity | Purpose | Key fields | Relations |
 | :---- | :---- | :---- | :---- |
-| Organisation | The tenant, for example Greenfield Facilities | name, slug | owns everything below |
+| Organisation | The tenant, for example Haldora Suites Pvt Ltd | name, slug | owns everything below |
 | User | A login for staff or a resident | email, passwordHash, role, isActive | belongs to Organisation |
 | Property | A building or site | name, address | has many Units |
 | Unit | A flat or office | label, floor | belongs to Property |
@@ -126,7 +126,7 @@ Technician-to-skill and technician-to-property links are the two join tables abo
 
 ## 4. Roles and permission matrix
 
-This matrix is the team's single reference for who may do what, by role and action (NFR-02). It lives in code as one typed map, can(role, action), and a test per protected route checks one permitted and one denied role. The PRD lists no roles, so the four below are derived from its text (resident, technician, staff, tenant admin) and are open for mentor confirmation. Status: the team reads the PRD and agrees this matrix before the design is approved on 14 Nov.
+This matrix is the team's single reference for who may do what, by role and action (NFR-02). It lives in code as one typed map, can(role, action), and a test per protected route checks one permitted and one denied role. The PRD lists no roles, so the four below are derived from its text (resident, technician, staff, tenant admin). This section is the agreed version of the team's permission matrix draft (DeskOps_Permission_Matrix.pdf); where the two differed, Section 4.9 records the decision, and this section wins.
 
 **Roles**
 
@@ -168,14 +168,24 @@ The Org Admin looks after the whole company, which has several buildings. Each b
 
 ### 4.3 Our client's reopen rule (FR-1.08)
 
-Our client is a serviced apartment company. Its extra rule has two parts, and it is the same for every role, including Org Admin:
+Our client is Haldora Suites Pvt Ltd, a serviced apartment company. Its extra rule has two parts, and it is the same for every role, including Org Admin:
 
 * A resolved ticket can be reopened only within 7 days of being marked resolved. After that, staff create a new ticket instead.
 * Whoever reopens it must pick one reason from a fixed list. No free typing.
 
 Example: a ticket is marked resolved on 1 Dec. Reopening on 6 Dec works. Reopening on 9 Dec is refused.
 
-Reasons (proposed, to be confirmed): problem not fixed, problem came back, repair only partly done, repair caused a new problem, marked resolved by mistake.
+**Reasons (agreed, the only valid values):**
+
+| Code (API and database) | Label shown to users |
+| :---- | :---- |
+| NOT_FIXED | Problem not fixed |
+| CAME_BACK | Problem came back |
+| PARTLY_DONE | Repair only partly done |
+| CAUSED_NEW_PROBLEM | Repair caused a new problem |
+| MARKED_RESOLVED_BY_MISTAKE | Marked resolved by mistake |
+
+There is no "other" code: every reopen must say what went wrong, so the client can learn from repeat problems.
 
 **How it is built**
 
@@ -234,6 +244,20 @@ Each team member reads the PRD and this matrix, and records agreement before the
 | Audu Sanusi | Done |
 | Piyush Rastogi | Done |
 | Shaikh Rahmat | Done |
+| Om | Pending |
+
+### 4.9 Settled differences
+
+The team's permission matrix draft (PDF), the frontend blueprint, the README and the code disagreed on the points below. These decisions are final for Phase 1; the code changes are tracked as follow-ups.
+
+| Topic | What the sources said | Decision | Code today |
+| :---- | :---- | :---- | :---- |
+| Client name | README, code comments and the blueprint said "Greenfield" | **Haldora Suites Pvt Ltd.** Greenfield Facilities is only the PRD's base client | Renamed in README, comments and test names |
+| Reopen reason codes | Code and blueprint: ISSUE_NOT_FIXED, ISSUE_RECURRED, INCORRECT_RESOLUTION, OTHER. Matrix draft and Section 4.3: the five reasons above | **The five codes in Section 4.3.** They match the client's list and have no catch-all | Still the old four codes. Follow-up: one shared enum, update tests and the blueprint |
+| Technician may close | Matrix draft: No ("closing is a check by someone other than the fixer"). Section 4.2: only if assigned | **Only if assigned** (Section 4.2). The PRD says "a technician can close it" | No role checks yet (NFR-02) |
+| Reopen from CLOSED | Matrix draft: closing does not stop the 7-day clock. Code: CLOSED has no transitions | **RESOLVED or CLOSED can be reopened within 7 days**, except a ticket closed by merge (Section 5) | Only RESOLVED can be reopened. Follow-up |
+| Reopen target | Section 5: ASSIGNED, falling back to TRIAGED. Code: IN_PROGRESS | **ASSIGNED** (Section 5), so the same technician sees it again | Reopens to IN_PROGRESS. Follow-up |
+| Who may reopen | All sources: Resident (own ticket), Staff, Org Admin; never Technician | **As agreed** | No role checks yet (NFR-02) |
 
 ## 5. Ticket state machine
 
@@ -519,7 +543,7 @@ Further ADRs: [0001](../adr/0001-express-layered-backend.md) Express backend,
 **Client-specific rule (FR-1.08)**
 
 The 7-day reopen limit and fixed reason list are specified in Section 4.3 and enforced in the reopen transition (Section 5). They are covered by the reopen tests in the table above, which also include a Technician denial and the merged-ticket case.
-## Greenfield Client-Specific Rule (FR-1.08)
+## Haldora Suites Client-Specific Rule (FR-1.08)
 - A ticket can only be reopened within 7 days of its resolution.
 - Every reopen must include a reason code selected from a fixed, predefined list.
 - Reopening a ticket after the 7-day window must be rejected.

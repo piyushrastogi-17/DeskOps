@@ -10,7 +10,7 @@ vi.mock("../../config/database", () => ({
   },
 }));
 
-describe("Ticket reopening rules (Greenfield)", () => {
+describe("Ticket reopening rules (Haldora Suites)", () => {
   it("should reject reopening a ticket after the 7-day window", async () => {
     const mockTicket = {
       id: "ticket-1",
