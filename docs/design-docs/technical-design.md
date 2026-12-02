@@ -498,15 +498,23 @@ Target: 70% coverage on services, all tests in CI.
 * **Lock contention on busy tickets.** Mitigation: short transactions with no external calls inside.
 * **Client rule changes the state machine late.** Mitigation: table-driven transitions and event types that can be extended by migration.
 
-**Architecture decision records to write (one page each, in /docs/adr)**
+**Architecture decision records**
 
-1. Tenant scoping through a Prisma client extension and request context.
-2. Return 404, not 403, for other tenants' records.
-3. Table-driven state machine with one transition service.
-4. Row lock plus (ticketId, seq) unique key for concurrency.
-5. Immutable events enforced by a database trigger.
-6. Reopen target is ASSIGNED, falling back to TRIAGED; the 7-day window and the reason list are fixed constants.
-7. Residents and users are separate records.
+The ADRs live in [/docs/adr](../adr/README.md), one page each. Where the built code
+differs from this document, the ADR says so and lists the follow-up.
+
+| Planned here | ADR |
+|---|---|
+| Tenant scoping through a Prisma client extension and request context; 404, not 403, for other tenants' records | [0002](../adr/0002-shared-database-tenancy.md) |
+| Table-driven state machine with one transition service; immutable events | [0004](../adr/0004-ticket-history-as-events.md) |
+| Concurrency (planned: row lock plus (ticketId, seq) unique key; built: conditional update) | [0005](../adr/0005-concurrent-assignment.md) |
+| Reopen target ASSIGNED, falling back to TRIAGED; fixed 7-day window and reason list | [0006](../adr/0006-client-reopen-rule.md) |
+| Residents and users are separate records | Not written yet: residents are not modelled in the schema |
+
+Further ADRs: [0001](../adr/0001-express-layered-backend.md) Express backend,
+[0003](../adr/0003-auth-jwt-rotating-refresh-tokens.md) auth tokens,
+[0007](../adr/0007-merge-duplicate-tickets.md) CR-1 merge,
+[0008](../adr/0008-frontend-standard-stack.md) frontend standard stack.
 
 **Client-specific rule (FR-1.08)**
 
