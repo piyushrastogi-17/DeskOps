@@ -3,9 +3,19 @@ import {
   TicketEventType,
   TicketPriority,
   TicketStatus,
+  UserRole,
 } from "@prisma/client";
 
 import prisma from "../../config/database";
+import {
+  REOPEN_WINDOW_MS,
+  actionForStatusChange,
+  canPerform,
+  isWithinReopenWindow,
+  visibleTickets,
+  type Viewer,
+} from "./ticket.permissions";
+import type { ReopenReasonCode } from "./ticket.validation";
 
 type CreateTicketInput = {
   title: string;
@@ -55,9 +65,9 @@ export async function createTicket(
   });
 }
 
-export async function getTickets(organizationId: string) {
+export async function getTickets(organizationId: string, viewer: Viewer) {
   return prisma.ticket.findMany({
-    where: { organizationId },
+    where: { organizationId, ...visibleTickets(viewer) },
     orderBy: { createdAt: "desc" },
     include: {
       assignedTo: { select: { id: true, name: true } },
@@ -68,17 +78,25 @@ export async function getTickets(organizationId: string) {
 export async function getTicketById(
   organizationId: string,
   ticketId: string,
+  viewer: Viewer,
 ) {
   return prisma.ticket.findFirst({
     where: {
       id: ticketId,
       organizationId,
+      ...visibleTickets(viewer),
     },
     include: {
       assignedTo: { select: { id: true, name: true } },
       createdBy: { select: { id: true, name: true } },
       events: {
-        where: { organizationId },
+        where: {
+          organizationId,
+          // Residents do not see merge detail (design doc 4.1).
+          ...(viewer.role === UserRole.RESIDENT
+            ? { eventType: { not: TicketEventType.TICKET_MERGED } }
+            : {}),
+        },
         orderBy: { createdAt: "asc" },
         include: {
           actor: { select: { id: true, name: true, role: true } },
@@ -105,7 +123,12 @@ export async function updateTicket(
     return null;
   }
 
-  return getTicketById(organizationId, ticketId);
+  return prisma.ticket.findFirst({
+    where: {
+      id: ticketId,
+      organizationId,
+    },
+  });
 }
 
 export async function deleteTicket(
@@ -125,16 +148,16 @@ export async function deleteTicket(
 export async function transitionTicket(
   organizationId: string,
   ticketId: string,
-  actorId: string,
+  viewer: Viewer,
   newStatus: TicketStatus,
   allowedTransitions: Record<TicketStatus, TicketStatus[]>,
-  reasonCode?: string,
 ) {
   return prisma.$transaction(async (tx) => {
     const ticket = await tx.ticket.findFirst({
       where: {
         id: ticketId,
         organizationId,
+        ...visibleTickets(viewer),
       },
     });
 
@@ -142,41 +165,22 @@ export async function transitionTicket(
       throw new Error("Ticket not found.");
     }
 
-    if (!allowedTransitions[ticket.status].includes(newStatus)) {
+    const action = actionForStatusChange(ticket.status, newStatus);
+
+    if (
+      !action ||
+      !allowedTransitions[ticket.status].includes(newStatus)
+    ) {
       throw new Error(
         `Invalid status transition: ${ticket.status} -> ${newStatus}`,
       );
     }
 
-    // Haldora Suites rule (FR-1.08): reopening is allowed only within 7 days.
-    if (
-      ticket.status === TicketStatus.RESOLVED &&
-      newStatus === TicketStatus.IN_PROGRESS
-    ) {
-      const sevenDaysInMs = 7 * 24 * 60 * 60 * 1000;
-
-      if (
-        !ticket.resolvedAt ||
-        Date.now() - ticket.resolvedAt.getTime() > sevenDaysInMs
-      ) {
-        throw new Error(
-          "Ticket can only be reopened within 7 days of resolution.",
-        );
-      }
-
-      const validReasonCodes = [
-        "ISSUE_NOT_FIXED",
-        "ISSUE_RECURRED",
-        "INCORRECT_RESOLUTION",
-        "OTHER",
-      ];
-
-      if (!reasonCode || !validReasonCodes.includes(reasonCode)) {
-        throw new Error(
-          "A valid reason code is required to reopen a ticket.",
-        );
-      }
+    if (!canPerform(viewer, action, ticket)) {
+      throw new Error("You do not have permission to perform this action.");
     }
+
+    const now = Date.now();
 
     // Atomically update only if the ticket hasn't changed.
     const result = await tx.ticket.updateMany({
@@ -189,18 +193,10 @@ export async function transitionTicket(
         status: newStatus,
         ...(newStatus === TicketStatus.RESOLVED
           ? {
-              resolvedAt: new Date(),
-              reopenUntil: new Date(
-                Date.now() + 7 * 24 * 60 * 60 * 1000,
-              ),
+              resolvedAt: new Date(now),
+              reopenUntil: new Date(now + REOPEN_WINDOW_MS),
             }
-          : ticket.status === TicketStatus.RESOLVED &&
-              newStatus === TicketStatus.IN_PROGRESS
-            ? {
-                resolvedAt: null,
-                reopenUntil: null,
-              }
-            : {}),
+          : {}),
       },
     });
 
@@ -212,12 +208,107 @@ export async function transitionTicket(
       data: {
         organizationId,
         ticketId,
-        actorId,
-        eventType:
-          ticket.status === TicketStatus.RESOLVED &&
-          newStatus === TicketStatus.IN_PROGRESS
-            ? "TICKET_REOPENED"
-            : "STATUS_CHANGED",
+        actorId: viewer.userId,
+        eventType: TicketEventType.STATUS_CHANGED,
+        previousStatus: ticket.status,
+        newStatus,
+      },
+    });
+
+    return tx.ticket.findFirst({
+      where: {
+        id: ticketId,
+        organizationId,
+      },
+    });
+  });
+}
+
+/**
+ * Haldora Suites rule (FR-1.08): a resolved or closed ticket can be reopened
+ * only within 7 days of being resolved, with a reason from the fixed list.
+ * It goes back to the same technician, or to TRIAGED if they are inactive.
+ */
+export async function reopenTicket(
+  organizationId: string,
+  ticketId: string,
+  viewer: Viewer,
+  reasonCode: ReopenReasonCode,
+) {
+  return prisma.$transaction(async (tx) => {
+    const ticket = await tx.ticket.findFirst({
+      where: {
+        id: ticketId,
+        organizationId,
+        ...visibleTickets(viewer),
+      },
+      include: {
+        assignedTo: { select: { isActive: true } },
+      },
+    });
+
+    if (!ticket) {
+      throw new Error("Ticket not found.");
+    }
+
+    if (!canPerform(viewer, "reopen", ticket)) {
+      throw new Error("You do not have permission to perform this action.");
+    }
+
+    if (ticket.mergedIntoId) {
+      throw new Error(
+        "A merged ticket cannot be reopened. Reopen the original ticket.",
+      );
+    }
+
+    if (
+      ticket.status !== TicketStatus.RESOLVED &&
+      ticket.status !== TicketStatus.CLOSED
+    ) {
+      throw new Error(
+        `Invalid status transition: ${ticket.status} cannot be reopened.`,
+      );
+    }
+
+    if (!isWithinReopenWindow(ticket.resolvedAt)) {
+      throw new Error(
+        "Ticket can only be reopened within 7 days of resolution.",
+      );
+    }
+
+    const keepTechnician = ticket.assignedTo?.isActive === true;
+    const newStatus = keepTechnician
+      ? TicketStatus.ASSIGNED
+      : TicketStatus.TRIAGED;
+
+    // Matching resolvedAt as well as status stops a request based on an
+    // older resolution from succeeding.
+    const result = await tx.ticket.updateMany({
+      where: {
+        id: ticketId,
+        organizationId,
+        status: ticket.status,
+        resolvedAt: ticket.resolvedAt,
+        mergedIntoId: null,
+      },
+      data: {
+        status: newStatus,
+        resolvedAt: null,
+        reopenUntil: null,
+        ...(keepTechnician ? {} : { assignedToId: null }),
+      },
+    });
+
+    if (result.count === 0) {
+      throw new Error("Ticket status changed concurrently. Please retry.");
+    }
+
+    await tx.ticketEvent.create({
+      data: {
+        organizationId,
+        ticketId,
+        actorId: viewer.userId,
+        eventType: TicketEventType.TICKET_REOPENED,
         previousStatus: ticket.status,
         newStatus,
         reasonCode,

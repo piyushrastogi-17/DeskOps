@@ -1,6 +1,7 @@
 import { TicketStatus } from "@prisma/client";
 import * as ticketRepository from "./ticket.repository";
-import type { CreateTicketInput } from "./ticket.validation";
+import type { CreateTicketInput, ReopenReasonCode } from "./ticket.validation";
+import { allowedActions, type Viewer } from "./ticket.permissions";
 import { allowedTransitions } from "./ticket.state-machine";
 
 export async function createTicket(
@@ -11,39 +12,53 @@ export async function createTicket(
   return ticketRepository.createTicket(organizationId, createdById, input);
 }
 
-export async function listTickets(organizationId: string) {
-  return ticketRepository.getTickets(organizationId);
+export async function listTickets(organizationId: string, viewer: Viewer) {
+  return ticketRepository.getTickets(organizationId, viewer);
 }
 
 export async function getTicket(
   organizationId: string,
   ticketId: string,
+  viewer: Viewer,
 ) {
   const ticket = await ticketRepository.getTicketById(
     organizationId,
     ticketId,
+    viewer,
   );
 
   if (!ticket) {
     throw new Error("Ticket not found.");
   }
 
-  return ticket;
+  return { ...ticket, allowedActions: allowedActions(viewer, ticket) };
 }
 
 export async function transitionTicket(
   organizationId: string,
   ticketId: string,
-  actorId: string,
+  viewer: Viewer,
   newStatus: TicketStatus,
-  reasonCode?: string,
 ) {
   return ticketRepository.transitionTicket(
     organizationId,
     ticketId,
-    actorId,
+    viewer,
     newStatus,
     allowedTransitions,
+  );
+}
+
+export async function reopenTicket(
+  organizationId: string,
+  ticketId: string,
+  viewer: Viewer,
+  reasonCode: ReopenReasonCode,
+) {
+  return ticketRepository.reopenTicket(
+    organizationId,
+    ticketId,
+    viewer,
     reasonCode,
   );
 }

@@ -19,7 +19,9 @@ describe("Ticket State Machine", () => {
     expect(isValidTransition(TicketStatus.CLOSED, TicketStatus.IN_PROGRESS)).toBe(false);
   });
 
-  it("should allow reopening RESOLVED to IN_PROGRESS", () => {
-    expect(isValidTransition(TicketStatus.RESOLVED, TicketStatus.IN_PROGRESS)).toBe(true);
+  it("should allow reopening RESOLVED and CLOSED to ASSIGNED only", () => {
+    expect(isValidTransition(TicketStatus.RESOLVED, TicketStatus.ASSIGNED)).toBe(true);
+    expect(isValidTransition(TicketStatus.CLOSED, TicketStatus.ASSIGNED)).toBe(true);
+    expect(isValidTransition(TicketStatus.RESOLVED, TicketStatus.IN_PROGRESS)).toBe(false);
   });
 });

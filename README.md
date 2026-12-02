@@ -9,7 +9,7 @@ The Phase 1 focus is the **Ticketing Core**: ticket management, controlled statu
 
 - **Authentication and tenant-aware access:** Backend authentication and tenant-context middleware.
 - **Ticket lifecycle:** Controlled ticket status transitions.
-- **Haldora Suites client rule:** Resolved tickets can be reopened within seven days with a mandatory reason code.
+- **Haldora Suites client rule:** Resolved or closed tickets can be reopened within seven days with a mandatory reason code.
 - **Comments:** Public comments and staff-only internal comments.
 - **Duplicate ticket merge (CR-1):** Merge duplicate tickets into an original ticket, transfer comments and watchers, and close the duplicate.
 - **API validation:** Request validation using Zod.
@@ -70,16 +70,15 @@ Transitions are controlled by the ticket workflow.
 
 ### 2. Haldora Suites Reopening Rule
 
-Resolved tickets can be reopened within seven days, subject to the implemented rule and a mandatory reason code.
+Resolved or closed tickets (except merged ones) can be reopened within seven days of being resolved, with a mandatory reason code, through `PATCH /api/v1/tickets/:ticketId/reopen`. The ticket returns to the same technician.
 
 Supported reason codes:
 
-- `ISSUE_NOT_FIXED`
-- `ISSUE_RECURRED`
-- `INCORRECT_RESOLUTION`
-- `OTHER`
-
-These are the codes the API accepts today. The agreed list is `NOT_FIXED`, `CAME_BACK`, `PARTLY_DONE`, `CAUSED_NEW_PROBLEM` and `MARKED_RESOLVED_BY_MISTAKE` (design doc §4.3 and §4.9); the code will be updated to match.
+- `NOT_FIXED`
+- `CAME_BACK`
+- `PARTLY_DONE`
+- `CAUSED_NEW_PROBLEM`
+- `MARKED_RESOLVED_BY_MISTAKE`
 
 ### 3. Comments
 

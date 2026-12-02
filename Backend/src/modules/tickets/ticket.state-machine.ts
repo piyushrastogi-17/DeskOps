@@ -6,8 +6,9 @@ export const allowedTransitions: Record<TicketStatus, TicketStatus[]> = {
   ASSIGNED: [TicketStatus.IN_PROGRESS],
   IN_PROGRESS: [TicketStatus.ON_HOLD, TicketStatus.RESOLVED],
   ON_HOLD: [TicketStatus.IN_PROGRESS],
-  RESOLVED: [TicketStatus.CLOSED, TicketStatus.IN_PROGRESS],
-  CLOSED: [],
+  // Reopening returns the ticket to ASSIGNED (design doc section 5).
+  RESOLVED: [TicketStatus.CLOSED, TicketStatus.ASSIGNED],
+  CLOSED: [TicketStatus.ASSIGNED],
 };
 
 export function isValidTransition(

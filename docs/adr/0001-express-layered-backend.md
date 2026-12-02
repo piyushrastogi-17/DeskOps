@@ -39,7 +39,8 @@ each split into the same layers:
 
 - Each module is small and readable, which suits one-owner-per-module.
 - We must build what NestJS gives for free:
-  - role guards: `allowRoles()` exists in `auth.middleware.ts` but no route uses it yet (NFR-02);
+  - role guards: ticket routes check roles (`allowRoles()` and `ticket.permissions.ts`); comment routes
+    do not yet check who may see the ticket (NFR-02);
   - OpenAPI at `/docs` (NFR-04);
   - one uniform error format: auth, tickets and the global handler currently differ.
 - Services and repositories are thin in places (some rules live in repositories, for
