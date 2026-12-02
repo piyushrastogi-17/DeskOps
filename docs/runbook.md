@@ -108,7 +108,8 @@ Pick **A** for day-to-day coding (live reload) or **B** to run what Render will 
 
 5. **Verify:**
    - `curl http://localhost:5050/api/v1/health` returns `"success":true`.
-   - http://localhost:5173 shows "DeskOps backend is running!" in green.
+   - http://localhost:5173/status shows "DeskOps backend is running!" in green, and
+     http://localhost:5173 opens the sign-in page.
 
 Use `npx prisma migrate dev --name <change>` only when **you** change
 `schema.prisma` and need a new migration. To apply existing migrations, use
