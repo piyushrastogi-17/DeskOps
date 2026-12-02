@@ -5,9 +5,10 @@ import { allowedTransitions } from "./ticket.state-machine";
 
 export async function createTicket(
   organizationId: string,
+  createdById: string,
   input: CreateTicketInput,
 ) {
-  return ticketRepository.createTicket(organizationId, input);
+  return ticketRepository.createTicket(organizationId, createdById, input);
 }
 
 export async function listTickets(organizationId: string) {
