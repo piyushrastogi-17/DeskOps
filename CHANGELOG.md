@@ -1,0 +1,82 @@
+# Changelog
+
+All notable changes to DeskOps are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+**How to update:** every pull request adds a line under **Unreleased**, in the right
+group (Added, Changed, Fixed, Removed, Security). At release, rename **Unreleased** to
+the version and date, tag the commit (`git tag v1.0.0`), and start a new
+**Unreleased** section.
+
+## [Unreleased]
+
+Work towards **v1.0.0**, Phase 1: Ticketing Core (release due 7 Dec 2026).
+
+### Added
+
+- **Backend skeleton:** Express 5 + TypeScript API under `/api/v1`, Prisma with
+  PostgreSQL, and `GET /api/v1/health`.
+- **Authentication:**
+  - `register` creates an organisation and its admin;
+  - `login`, `refresh`, `logout` and `me`;
+  - bcrypt password hashing;
+  - 15-minute JWT access tokens;
+  - refresh tokens stored hashed and rotated on every use.
+- **Tenant context middleware:** the organisation is taken only from the access token.
+- **Tickets:**
+  - create, list and detail endpoints, scoped to the caller's organisation;
+  - the detail endpoint returns the ticket's event history.
+- **Ticket state machine (FR-1.02):** NEW → TRIAGED → ASSIGNED → IN_PROGRESS ⇄ ON_HOLD
+  → RESOLVED → CLOSED. Illegal transitions are rejected.
+- **Ticket history (FR-1.03):** every transition writes a `TicketEvent` with actor and
+  timestamp in the same transaction.
+- **Assignment:** assigning a technician is safe under concurrency, with an automated
+  test where 20 parallel requests produce exactly one assignment (AC-1.2).
+- **Client rule (FR-1.08):** a resolved ticket can be reopened only within 7 days, with
+  a required reason code from a fixed list. Covered by automated tests.
+- **Merge duplicates (CR-1):** the duplicate closes, and its comments and watchers move
+  to the original, in one transaction. Covered by an automated test.
+- **Comments (FR-1.07):** public and internal comments, with internal comments hidden
+  from residents.
+- **Frontend:** Vite + React app that checks the backend connection.
+- **Delivery:**
+  - Dockerfiles for backend and frontend;
+  - `docker-compose.yml` with Postgres;
+  - GitHub Actions CI that type-checks and builds the backend, and lints and builds the
+    frontend.
+- **Docs:** technical design document with organisation model, permission matrix,
+  state machine, event history and the CR-1 design; README.
+
+### Security
+
+- Removed a tracked environment file from the repository and ignored `.env` files.
+- Helmet security headers; CORS limited to the configured frontend origin.
+
+### Fixed
+
+- CI: Vitest native binding issue on GitHub Actions.
+
+### Known issues
+
+These must be fixed before v1.0.0 is accepted:
+
+- **No tenant-isolation test (AC-1.1).** The test added in `82453d2` was replaced by a
+  copy of the comment tests in `3d70f4f`.
+- **No role checks on routes (NFR-02).** Any signed-in role can triage, assign or merge.
+- **CI does not run the tests (NFR-10).**
+- **Not built yet:**
+  - properties, units, residents and technician skills (FR-1.01);
+  - attachments (FR-1.04);
+  - email to ticket (FR-1.05);
+  - real-time updates (FR-1.06);
+  - OpenAPI at `/docs`;
+  - jobs and dead-letter queue;
+  - Sentry and structured logs;
+  - audit view.
+- **Reopen differs from the design doc:**
+  - a closed ticket cannot be reopened;
+  - the reason codes differ from the agreed list.
+- **No staging or production deployment.**
+
+[Unreleased]: https://github.com/piyushrastogi-17/DeskOps/commits/Piyush-Rastogi
