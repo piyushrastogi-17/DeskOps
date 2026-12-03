@@ -5,7 +5,7 @@
 | **Change request** | CR-1, issued by the client (Haldora Suites Pvt Ltd) on 21 Nov 2026 (milestone M1.4) |
 | **Request** | "Merge duplicate tickets: the duplicate closes, and its comments and watchers move to the original." |
 | **Requirement** | PRD §4.2; acceptance criterion AC-1.4 ("CR-1 is live, demonstrated on production, with the impact estimate in the release notes") |
-| **Status** | Backend built and tested (commit `f00c79a`, 27 Nov). Frontend, role check and production demo still open. |
+| **Status** | Backend built and tested (commit `f00c79a`, 27 Nov). Frontend and production demo still open. |
 | **This document** | Written on 1 Dec 2026, after the backend was built. The *estimate* below is the one planned in the design document (§9) before the work started; the *outcome* is measured from the repository. Copy the summary into the v1.0.0 release notes (D-1.7). |
 
 ## 1. What changes
@@ -39,7 +39,7 @@
 | Two staff merge the same duplicate at once | Medium | Medium | The close uses a conditional update (`mergedIntoId: null` and unchanged status); the loser gets 409 | ✅ Built, ❌ not tested |
 | Opposite merges (A into B and B into A) deadlock | Low | Medium | Design doc: lock both rows in ID order. Built: the no-chain guard rejects the second merge, but two simultaneous opposite merges are not tested | 🔶 Partly |
 | A user watches the original twice | Medium | Low | Unique `(ticketId, userId)` plus `skipDuplicates` | ✅ Built |
-| Any signed-in role, including a resident, can merge | — | High | Add the role check (Staff, Org Admin) to the route | ❌ Open |
+| Any signed-in role, including a resident, can merge | — | High | Add the role check (Staff, Org Admin) to the route | ✅ Done |
 | The original ticket's timeline does not show the merge | — | Medium | Write a merge event on the original as well as the duplicate | ❌ Open |
 | Wrong ticket merged in the UI | Medium | High | Confirmation dialog shows both ticket numbers and titles | ❌ Not built |
 

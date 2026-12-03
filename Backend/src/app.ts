@@ -10,6 +10,7 @@ import commentRoutes from "./modules/comments/comment.routes";
 import corsMiddleware from "./config/cors";
 import authRoutes from "./modules/auth/auth.routes";
 import ticketRoutes from "./modules/tickets/ticket.routes";
+import userRoutes from "./modules/users/user.routes";
 
 const app = express();
 
@@ -28,6 +29,7 @@ app.get("/api/v1/health", (_req, res) => {
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/tickets", ticketRoutes);
 app.use("/api/v1/comments", commentRoutes);
+app.use("/api/v1/users", userRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({

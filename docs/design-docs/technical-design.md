@@ -253,11 +253,11 @@ The team's permission matrix draft (PDF), the frontend blueprint, the README and
 | Topic | What the sources said | Decision | Code today |
 | :---- | :---- | :---- | :---- |
 | Client name | README, code comments and the blueprint said "Greenfield" | **Haldora Suites Pvt Ltd.** Greenfield Facilities is only the PRD's base client | Renamed in README, comments and test names |
-| Reopen reason codes | Code and blueprint: ISSUE_NOT_FIXED, ISSUE_RECURRED, INCORRECT_RESOLUTION, OTHER. Matrix draft and Section 4.3: the five reasons above | **The five codes in Section 4.3.** They match the client's list and have no catch-all | Still the old four codes. Follow-up: one shared enum, update tests and the blueprint |
-| Technician may close | Matrix draft: No ("closing is a check by someone other than the fixer"). Section 4.2: only if assigned | **Only if assigned** (Section 4.2). The PRD says "a technician can close it" | No role checks yet (NFR-02) |
-| Reopen from CLOSED | Matrix draft: closing does not stop the 7-day clock. Code: CLOSED has no transitions | **RESOLVED or CLOSED can be reopened within 7 days**, except a ticket closed by merge (Section 5) | Only RESOLVED can be reopened. Follow-up |
-| Reopen target | Section 5: ASSIGNED, falling back to TRIAGED. Code: IN_PROGRESS | **ASSIGNED** (Section 5), so the same technician sees it again | Reopens to IN_PROGRESS. Follow-up |
-| Who may reopen | All sources: Resident (own ticket), Staff, Org Admin; never Technician | **As agreed** | No role checks yet (NFR-02) |
+| Reopen reason codes | Code and blueprint: ISSUE_NOT_FIXED, ISSUE_RECURRED, INCORRECT_RESOLUTION, OTHER. Matrix draft and Section 4.3: the five reasons above | **The five codes in Section 4.3.** They match the client's list and have no catch-all | The five codes, in one shared list. Follow-up: update the blueprint |
+| Technician may close | Matrix draft: No ("closing is a check by someone other than the fixer"). Section 4.2: only if assigned | **Only if assigned** (Section 4.2). The PRD says "a technician can close it" | Done |
+| Reopen from CLOSED | Matrix draft: closing does not stop the 7-day clock. Code: CLOSED has no transitions | **RESOLVED or CLOSED can be reopened within 7 days**, except a ticket closed by merge (Section 5) | Done |
+| Reopen target | Section 5: ASSIGNED, falling back to TRIAGED. Code: IN_PROGRESS | **ASSIGNED** (Section 5), so the same technician sees it again | Done, with the TRIAGED fallback |
+| Who may reopen | All sources: Resident (own ticket), Staff, Org Admin; never Technician | **As agreed** | Done |
 
 ## 5. Ticket state machine
 

@@ -1,6 +1,6 @@
 # ADR 0006: Haldora Suites reopen rule: 7-day window and fixed reason codes
 
-- **Status:** Accepted (code changes listed under Consequences are still to do)
+- **Status:** Accepted, implemented
 - **Date:** 2026-12-01
 - **Deciders:** DeskOps team
 - **Requirements:** FR-1.08, AC-1.5, permission matrix §2 and §4.2
@@ -23,8 +23,8 @@ ticket. Two team documents give **different** reason lists:
 | Permission matrix and approved design doc §4.3 | `NOT_FIXED`, `CAME_BACK`, `PARTLY_DONE`, `CAUSED_NEW_PROBLEM`, `MARKED_RESOLVED_BY_MISTAKE` |
 
 The design doc (§5) also says a reopened ticket returns to `ASSIGNED` (same technician),
-falling back to `TRIAGED` if that technician is inactive. The code reopens to
-`IN_PROGRESS`.
+falling back to `TRIAGED` if that technician is inactive. When this was
+decided, the code reopened to `IN_PROGRESS`.
 
 ## Options considered
 
@@ -37,23 +37,21 @@ falling back to `TRIAGED` if that technician is inactive. The code reopens to
 
 - **Window:** reopen is allowed only while `now − resolvedAt ≤ 7 days`. Checked inside the transition transaction. The window
   and the list are constants in code; no screen can change them (permission matrix §4.5).
-- **Reason:** required, validated twice (Zod enum in `ticket.validation.ts`, and again
-  in the repository), and stored on the `TICKET_REOPENED` event.
-- **List:** adopt option 2, the design-doc codes. Until the code is changed, the old
-  list stays live.
+- **Reason:** required, validated by a Zod enum built from one shared list in
+  `ticket.validation.ts`, and stored on the `TICKET_REOPENED` event.
+- **List:** option 2, the design-doc codes. Events saved earlier keep the old codes.
+- **Closed tickets:** can be reopened inside the same window, except tickets closed by
+  merge.
 - **Reopen target:** follow the design doc, `ASSIGNED` (falling back to `TRIAGED`),
-  so the same technician sees the work again. The code currently reopens to
-  `IN_PROGRESS`.
+  so the same technician sees the work again.
+- **Endpoint:** `PATCH /tickets/:ticketId/reopen`. `PATCH /status` no longer accepts
+  `ASSIGNED`, so assigning and reopening cannot skip their checks.
+- **Who:** resident (own ticket), staff and Org Admin; not technicians.
 
 ## Consequences
 
-- `ticket.reopen.test.ts` covers inside-window, outside-window and missing-reason cases.
+- `ticket.reopen.test.ts` covers the window (including its exact limit), the reasons,
+  merged tickets, the fallback, who may reopen, and parallel requests.
 - Follow-ups:
-  - Move the reason codes to one shared constant (they are duplicated in two files),
-    then switch to the design-doc list and target, and update tests and the blueprint.
-  - **Closed tickets cannot be reopened:** `CLOSED` has no outgoing transitions, but
-    the matrix says closing does not stop the 7-day clock. Decide and fix: allow
-    `CLOSED → IN_PROGRESS` within the window (except tickets closed by merge).
+  - Update the reason codes in the frontend blueprint.
   - `reopenUntil` is stored but the check uses `resolvedAt`; use one of them.
-  - Enforce who may reopen: resident (own ticket), staff, Org Admin; not technicians.
-  - Rename "Greenfield" to "Haldora Suites" in the README and code comments.
