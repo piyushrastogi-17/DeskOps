@@ -1,5 +1,6 @@
 import {
   Prisma,
+  TicketEventType,
   TicketPriority,
   TicketStatus,
 } from "@prisma/client";
@@ -26,15 +27,31 @@ type UpdateTicketInput = {
 
 export async function createTicket(
   organizationId: string,
+  createdById: string,
   input: CreateTicketInput,
 ) {
-  return prisma.ticket.create({
-    data: {
-      organizationId,
-      title: input.title,
-      description: input.description,
-      priority: input.priority ?? TicketPriority.MEDIUM,
-    },
+  return prisma.$transaction(async (tx) => {
+    const ticket = await tx.ticket.create({
+      data: {
+        organizationId,
+        createdById,
+        title: input.title,
+        description: input.description,
+        priority: input.priority ?? TicketPriority.MEDIUM,
+      },
+    });
+
+    await tx.ticketEvent.create({
+      data: {
+        organizationId,
+        ticketId: ticket.id,
+        actorId: createdById,
+        eventType: TicketEventType.TICKET_CREATED,
+        newStatus: ticket.status,
+      },
+    });
+
+    return ticket;
   });
 }
 
@@ -42,6 +59,9 @@ export async function getTickets(organizationId: string) {
   return prisma.ticket.findMany({
     where: { organizationId },
     orderBy: { createdAt: "desc" },
+    include: {
+      assignedTo: { select: { id: true, name: true } },
+    },
   });
 }
 
@@ -55,9 +75,14 @@ export async function getTicketById(
       organizationId,
     },
     include: {
+      assignedTo: { select: { id: true, name: true } },
+      createdBy: { select: { id: true, name: true } },
       events: {
         where: { organizationId },
         orderBy: { createdAt: "asc" },
+        include: {
+          actor: { select: { id: true, name: true, role: true } },
+        },
       },
     },
   });

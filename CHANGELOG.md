@@ -31,6 +31,9 @@ Work towards **v1.0.0**, Phase 1: Ticketing Core (release due 7 Dec 2026).
   → RESOLVED → CLOSED. Illegal transitions are rejected.
 - **Ticket history (FR-1.03):** every transition writes a `TicketEvent` with actor and
   timestamp in the same transaction.
+- **Timeline names (FR-1.03):** raising a ticket writes a `TICKET_CREATED` event. Ticket
+  detail returns each event's actor (name and role), who raised the ticket and the
+  assigned technician; the list returns the assigned technician.
 - **Assignment:** assigning a technician is safe under concurrency, with an automated
   test where 20 parallel requests produce exactly one assignment (AC-1.2).
 - **Client rule (FR-1.08):** a resolved ticket can be reopened only within 7 days, with

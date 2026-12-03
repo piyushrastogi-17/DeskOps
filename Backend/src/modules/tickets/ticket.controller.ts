@@ -22,10 +22,11 @@ export async function createTicket(
       });
     }
 
-    const organizationId = req.tenant!.organizationId;
+    const { organizationId, userId } = req.auth!;
 
     const ticket = await ticketService.createTicket(
       organizationId,
+      userId,
       validation.data,
     );
 
