@@ -22,10 +22,10 @@ export async function createTicket(
       });
     }
 
-    const organizationId = req.tenant!.organizationId;
-
+    const { organizationId, userId } = req.auth!;
     const ticket = await ticketService.createTicket(
       organizationId,
+      userId,
       validation.data,
     );
 
@@ -45,9 +45,12 @@ export async function listTickets(
   next: NextFunction,
 ) {
   try {
-    const organizationId = req.tenant!.organizationId;
-
-    const tickets = await ticketService.listTickets(organizationId);
+    const { organizationId, userId, role } = req.auth!;
+    const tickets = await ticketService.listTickets(
+      organizationId,
+      userId,
+      role,
+    );
 
     return res.status(200).json({
       success: true,
@@ -76,12 +79,12 @@ export async function updateTicketStatus(
       });
     }
 
-    const { organizationId, userId } = req.auth!;
-
+    const { organizationId, userId, role } = req.auth!;
     const ticket = await ticketService.transitionTicket(
       organizationId,
       req.params.ticketId as string,
       userId,
+      role,
       validation.data.status,
       validation.data.reasonCode,
     );
@@ -122,12 +125,13 @@ export async function getTicket(
   next: NextFunction,
 ) {
   try {
-    const organizationId = req.tenant!.organizationId;
+    const { organizationId, userId, role } = req.auth!;
     const ticketId = req.params.ticketId as string;
-
     const ticket = await ticketService.getTicket(
       organizationId,
       ticketId,
+      userId,
+      role,
     );
 
     return res.status(200).json({

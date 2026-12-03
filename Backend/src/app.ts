@@ -1,11 +1,10 @@
-
 import "./config/env";
 
 import express from "express";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { ZodError } from "zod";
-
+import { AppError } from "./utils/app-error";
 import commentRoutes from "./modules/comments/comment.routes";
 import corsMiddleware from "./config/cors";
 import authRoutes from "./modules/auth/auth.routes";
@@ -56,7 +55,12 @@ app.use(
         },
       });
     }
-
+    if (error instanceof AppError) {
+      return res.status(error.statusCode).json({
+        success: false,
+        error: { message: error.message },
+      });
+    }
     console.error(error);
 
     return res.status(500).json({

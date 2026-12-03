@@ -1,12 +1,11 @@
-
+import { UserRole } from "@prisma/client";
 import { CreateCommentInput } from "./comment.validation";
 import * as commentRepository from "./comment.repository";
-
 export const createComment = (
   organizationId: string,
   ticketId: string,
   authorId: string,
-  requestingUserRole: string,
+  requestingUserRole: UserRole,
   input: CreateCommentInput
 ) => {
   return commentRepository.createComment(
@@ -17,15 +16,16 @@ export const createComment = (
     input
   );
 };
-
 export const getComments = (
   organizationId: string,
   ticketId: string,
-  requestingUserRole: string
+  userId: string,
+  requestingUserRole: UserRole
 ) => {
   return commentRepository.getComments(
     organizationId,
     ticketId,
+    userId,
     requestingUserRole
   );
 };
