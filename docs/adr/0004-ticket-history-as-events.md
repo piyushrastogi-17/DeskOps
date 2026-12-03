@@ -34,7 +34,7 @@ Option 3.
   | ASSIGNED | IN_PROGRESS |
   | IN_PROGRESS | ON_HOLD, RESOLVED |
   | ON_HOLD | IN_PROGRESS |
-  | RESOLVED | CLOSED, IN_PROGRESS (reopen, see ADR 0006) |
+  | RESOLVED | CLOSED, ASSIGNED (reopen, see ADR 0006) |
   | CLOSED | none |
 
 - `transitionTicket` checks the table, updates the ticket, and inserts a `TicketEvent`
