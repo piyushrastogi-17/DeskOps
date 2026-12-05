@@ -33,6 +33,14 @@ DeskOps is a multi-tenant service desk platform built for facilities management 
 ### Prerequisites
 - Node.js 22+, PostgreSQL 16, Redis 7 (optional locally; included in Docker Compose), Docker Desktop (optional)
 
+### 0. Windows Quick-Start (PowerShell Automation Scripts)
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1        # Install deps, run migrations & seed sample accounts
+powershell -ExecutionPolicy Bypass -File .\scripts\start-dev.ps1    # Start Backend (5000) & Frontend (5173)
+powershell -ExecutionPolicy Bypass -File .\scripts\check-health.ps1 # Verify /health, /ready, /docs, CORS & Frontend
+powershell -ExecutionPolicy Bypass -File .\scripts\run-tests.ps1    # Run full Backend, Frontend & Playwright E2E suite
+```
+
 ### 1. Backend
 ```bash
 cd Backend

@@ -38,7 +38,7 @@
 
 | Scope | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|
-| **Overall Repository** | **79.51%** | **63.32%** | **88.73%** | **79.51%** |
+| **Overall Repository** *(incl. unexecuted CLI scripts)* | **76.15%** | **62.62%** | **88.49%** | **76.15%** |
 | `auth.service.ts` | **98.77%** | 92.59% | 100% | **98.77%** |
 | `comment.service.ts` | **100%** | 100% | 100% | **100%** |
 | `ticket.service.ts` | **96.77%** | 94.44% | 85.71% | **96.77%** |
@@ -47,9 +47,10 @@
 | `resident.service.ts` | **91.48%** | 66.66% | 100% | **91.48%** |
 | `technician.service.ts` | **92.66%** | 76.92% | 90.90% | **92.66%** |
 | `user.service.ts` | **88.73%** | 60.00% | 100% | **88.73%** |
+| `audit.service.ts` | **85.33%** | 40.00% | 100% | **85.33%** |
 | `dead-letter.service.ts` | **95.55%** | 60.00% | 100% | **95.55%** |
 | `email-ingestion.service.ts` | **83.40%** | 65.00% | 100% | **83.40%** |
-| `attachments` module | **84.54%** | 56.66% | 95.00% | **84.54%** |
+| `attachment.service.ts` | **79.38%** | 61.53% | 100% | **79.38%** |
 | `sockets` (`socket.ts` + `ticket.socket.ts`) | **87.11%** | 77.77% | 90.00% | **87.11%** |
 
 Every backend service exceeds the mandatory **70%** service coverage threshold.
@@ -60,9 +61,9 @@ Every backend service exceeds the mandatory **70%** service coverage threshold.
 
 | Check | Command | Result |
 |---|---|---|
-| Oxlint | `cd Frontend && npm run lint` | **0 warnings, 0 errors** (31 files) |
-| TypeScript & Vite Production Build | `cd Frontend && npm run build` | **Pass** (`dist/assets/index-*.js` 454.41 kB / 138.29 kB gzip) |
-| Playwright E2E Main Journey | `cd Frontend && npx playwright test` | **1 passed (7.1s)**: register org → sign in → create technician user → create ticket → open detail → triage → assign → in progress → resolve → Haldora 7-day reopen modal (`ISSUE_NOT_FIXED`) → public comment & internal staff note → Admin Audit & Jobs view |
+| Oxlint | `cd Frontend && npm run lint` | **0 warnings, 0 errors** (32 files) |
+| TypeScript & Vite Production Build | `cd Frontend && npm run build` | **Pass** (`tsc -b && vite build`) |
+| Playwright E2E Suite | `cd Frontend && npx playwright test` | **3 / 3 passed (1.4m)** across `ticket-journey.spec.ts` (1 test) and `full-four-role-workflow.spec.ts` (2 tests: all 4 seeded Haldora Suites accounts login & role scope + complete 20-step 4-role workflow covering property/unit/skill/coverage setup, triage & assignment, technician execution & internal notes, resident isolation & 404 on unauthorized ticket, Haldora 7-day reopen `ISSUE_NOT_FIXED`, and CR-1 duplicate merge) |
 
 ---
 
