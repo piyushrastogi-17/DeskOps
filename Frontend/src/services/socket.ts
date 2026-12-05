@@ -3,12 +3,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import { io, type Socket } from "socket.io-client";
 import { API_URL, getAccessToken } from "./api";
 
+const rawSocketUrl = (import.meta.env.VITE_SOCKET_URL ?? "")
+  .trim()
+  .replace(/\/+$/, "");
+const SOCKET_URL = rawSocketUrl || API_URL;
+
 let sharedSocket: Socket | null = null;
 let sharedToken: string | null = null;
 
 export function getRealtimeSocket(): Socket | null {
   const token = getAccessToken();
-  if (!token) {
+  if (!token || !SOCKET_URL) {
     disconnectRealtimeSocket();
     return null;
   }
@@ -23,9 +28,10 @@ export function getRealtimeSocket(): Socket | null {
   }
 
   sharedToken = token;
-  sharedSocket = io(API_URL, {
+  sharedSocket = io(SOCKET_URL, {
     transports: ["websocket", "polling"],
     auth: { token },
+    withCredentials: true,
     reconnection: true,
     reconnectionDelay: 1000,
     reconnectionDelayMax: 10000,

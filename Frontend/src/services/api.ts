@@ -1,4 +1,13 @@
-export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
+const rawApiUrl = (import.meta.env.VITE_API_URL ?? "").trim().replace(/\/+$/, "");
+
+if (import.meta.env.PROD && !rawApiUrl) {
+  console.error(
+    "VITE_API_URL is not configured for this production build. Set VITE_API_URL in your hosting environment and rebuild.",
+  );
+}
+
+export const API_URL =
+  rawApiUrl || (import.meta.env.PROD ? "" : "http://localhost:5000");
 
 let accessToken: string | null = null;
 let onSessionExpired: () => void = () => {};
