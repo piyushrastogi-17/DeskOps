@@ -39,7 +39,8 @@ Work towards **v1.0.0**, Phase 1: Ticketing Core (release due 7 Dec 2026).
   to the original, in one transaction. Covered by an automated test.
 - **Comments (FR-1.07):** public and internal comments, with internal comments hidden
   from residents.
-- **Frontend:** Vite + React app that checks the backend connection.
+- **Frontend:** sign-in with automatic token refresh, ticket list with status badges, and
+  a form to raise a ticket. `/status` checks the backend connection.
 - **Delivery:**
   - Dockerfiles for backend and frontend;
   - `docker-compose.yml` with Postgres;
