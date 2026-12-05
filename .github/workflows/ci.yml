@@ -124,7 +124,22 @@ jobs:
 
       - name: Build frontend
         working-directory: Frontend
+        env:
+          VITE_API_URL: https://api.deskops.example
         run: npm run build
+
+  docker:
+    name: Docker Image Build Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build Backend Docker image
+        run: docker build -t deskops-backend:ci ./Backend
+
+      - name: Build Frontend Docker image
+        run: docker build --build-arg VITE_API_URL=https://api.deskops.example -t deskops-frontend:ci ./Frontend
 
   e2e:
     name: Playwright E2E Main User Journeys
@@ -186,3 +201,25 @@ jobs:
       - name: Run Playwright E2E tests
         working-directory: Frontend
         run: npm run test:e2e
+
+  deploy:
+    name: Trigger Production Deploy (Render Hook)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [secret-scan, backend, frontend, docker, e2e]
+    steps:
+      - name: Trigger Render Backend Deploy Hook (if configured)
+        env:
+          RENDER_API_DEPLOY_HOOK: ${{ secrets.RENDER_API_DEPLOY_HOOK }}
+          RENDER_WEB_DEPLOY_HOOK: ${{ secrets.RENDER_WEB_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$RENDER_API_DEPLOY_HOOK" ]; then
+            curl -fsSL -X POST "$RENDER_API_DEPLOY_HOOK"
+            echo "Triggered Render API deploy hook."
+          else
+            echo "RENDER_API_DEPLOY_HOOK secret not configured; skipping hook."
+          fi
+          if [ -n "$RENDER_WEB_DEPLOY_HOOK" ]; then
+            curl -fsSL -X POST "$RENDER_WEB_DEPLOY_HOOK"
+            echo "Triggered Render Web deploy hook."
+          fi
