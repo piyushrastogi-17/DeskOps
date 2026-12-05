@@ -20,7 +20,7 @@ const isProduction = env.NODE_ENV === "production";
 const cookieOptions = {
   httpOnly: true,
   secure: isProduction,
-  sameSite: "strict" as const,
+  sameSite: env.COOKIE_SAME_SITE,
   path: "/api/v1/auth",
 };
 

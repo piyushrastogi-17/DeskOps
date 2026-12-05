@@ -162,7 +162,7 @@ export async function enqueueThumbnailJob(
   payload: ThumbnailJobPayload,
 ): Promise<{ mode: "bullmq" | "inline"; jobId: string }> {
   const jobId = `thumb-${payload.organizationId}-${payload.attachmentId}`;
-  const queue = getThumbnailQueue();
+  const queue = env.NODE_ENV === "test" ? null : getThumbnailQueue();
 
   if (queue) {
     try {

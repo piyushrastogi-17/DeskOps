@@ -1,5 +1,6 @@
 import IORedis from "ioredis";
 import { env } from "./env";
+import { logger } from "./logger";
 
 let sharedRedis: IORedis | null = null;
 
@@ -12,11 +13,22 @@ export function createRedisConnection(): IORedis {
     throw new Error("REDIS_URL is not configured.");
   }
 
-  return new IORedis(env.REDIS_URL, {
+  const usesTls = env.REDIS_URL.startsWith("rediss://");
+  const client = new IORedis(env.REDIS_URL, {
     maxRetriesPerRequest: null, // Required by BullMQ
     enableReadyCheck: true,
     lazyConnect: false,
+    ...(usesTls ? { tls: {} } : {}),
+    retryStrategy(times) {
+      return Math.min(times * 250, 5000);
+    },
   });
+
+  client.on("error", (err) => {
+    logger.warn({ err: err.message }, "Redis connection error");
+  });
+
+  return client;
 }
 
 export function getSharedRedis(): IORedis | null {
@@ -44,7 +56,7 @@ export async function checkRedisHealth(): Promise<{
     const pong = await Promise.race([
       client.ping(),
       new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("Redis ping timeout")), 2000),
+        setTimeout(() => reject(new Error("Redis ping timeout")), 2500),
       ),
     ]);
     return { configured: true, connected: pong === "PONG" };
