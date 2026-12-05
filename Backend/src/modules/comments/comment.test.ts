@@ -129,6 +129,7 @@ describe("Comments role-based permissions (NFR-02)", () => {
   afterAll(async () => {
     if (!organizationId) return;
 
+    await prisma.auditLog.deleteMany({ where: { organizationId } });
     await prisma.comment.deleteMany({ where: { organizationId } });
     await prisma.watcher.deleteMany({ where: { organizationId } });
     await prisma.ticketEvent.deleteMany({ where: { organizationId } });

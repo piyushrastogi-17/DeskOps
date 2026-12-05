@@ -1,0 +1,308 @@
+{
+  "info": {
+    "name": "DeskOps Phase 1 API (v1.0.0)",
+    "description": "Complete Postman collection for DeskOps Phase 1 multi-tenant service desk API (/api/v1).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "accessToken", "value": "" },
+    { "key": "organizationId", "value": "" },
+    { "key": "propertyId", "value": "" },
+    { "key": "unitId", "value": "" },
+    { "key": "technicianUserId", "value": "" },
+    { "key": "technicianId", "value": "" },
+    { "key": "skillId", "value": "" },
+    { "key": "ticketId", "value": "" },
+    { "key": "duplicateTicketId", "value": "" },
+    { "key": "attachmentId", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Health & Readiness",
+      "item": [
+        {
+          "name": "GET /health (Liveness)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+        },
+        {
+          "name": "GET /ready (Readiness: DB & Redis)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/ready" }
+        },
+        {
+          "name": "GET /docs/openapi.json (OpenAPI Spec)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/docs/openapi.json" }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST /api/v1/auth/register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationName\": \"Haldora Suites (Sample)\",\n  \"name\": \"Sample Admin\",\n  \"email\": \"admin@sample.local\",\n  \"password\": \"DeskOpsSample123!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/auth/login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizationId\": \"{{organizationId}}\",\n  \"email\": \"admin@haldora-sample.local\",\n  \"password\": \"DeskOpsSample123!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/auth/refresh",
+          "request": { "method": "POST", "url": "{{baseUrl}}/api/v1/auth/refresh" }
+        },
+        {
+          "name": "GET /api/v1/auth/me",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/auth/me" }
+        },
+        {
+          "name": "POST /api/v1/auth/logout",
+          "request": { "method": "POST", "url": "{{baseUrl}}/api/v1/auth/logout" }
+        }
+      ]
+    },
+    {
+      "name": "FR-1.01 Organisation Model",
+      "item": [
+        {
+          "name": "POST /api/v1/properties",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/properties",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Tower C\",\n  \"address\": \"Baner Road, Pune\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/properties",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/properties" }
+        },
+        {
+          "name": "POST /api/v1/units",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/units",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": \"{{propertyId}}\",\n  \"label\": \"C-301\",\n  \"floor\": 3\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/residents",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/residents",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unitId\": \"{{unitId}}\",\n  \"name\": \"Priya Menon\",\n  \"email\": \"priya@haldora-sample.local\",\n  \"phone\": \"+91-9800000301\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/skills",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/skills",
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Carpentry\"\n}" }
+          }
+        },
+        {
+          "name": "GET /api/v1/technicians",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/technicians" }
+        },
+        {
+          "name": "PUT /api/v1/technicians/:id/properties",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/technicians/{{technicianId}}/properties",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyIds\": [\"{{propertyId}}\"]\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tickets, Lifecycle, Reopen & CR-1 Merge",
+      "item": [
+        {
+          "name": "POST /api/v1/tickets (with Idempotency-Key)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Leaking tap in kitchen\",\n  \"description\": \"Cold water tap dripping continuously.\",\n  \"priority\": \"HIGH\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/tickets (cursor paginated)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/tickets?limit=25" }
+        },
+        {
+          "name": "GET /api/v1/tickets/:ticketId",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}" }
+        },
+        {
+          "name": "PATCH /api/v1/tickets/:ticketId/status (Triage / Transition)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/status",
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"TRIAGED\"\n}" }
+          }
+        },
+        {
+          "name": "PATCH /api/v1/tickets/:ticketId/assign",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/assign",
+            "body": { "mode": "raw", "raw": "{\n  \"technicianId\": \"{{technicianUserId}}\"\n}" }
+          }
+        },
+        {
+          "name": "PATCH /api/v1/tickets/:ticketId/status (Haldora Reopen)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"reasonCode\": \"ISSUE_NOT_FIXED\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/v1/tickets/:duplicateId/merge (CR-1)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/tickets/{{duplicateTicketId}}/merge",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"originalTicketId\": \"{{ticketId}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Comments & Attachments",
+      "item": [
+        {
+          "name": "POST /api/v1/comments/:ticketId",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/comments/{{ticketId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Technician will arrive at 4 PM.\",\n  \"isInternal\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/comments/:ticketId",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/comments/{{ticketId}}" }
+        },
+        {
+          "name": "POST /api/v1/tickets/:ticketId/attachments/presign",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/attachments/presign",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"sink-photo.png\",\n  \"contentType\": \"image/png\",\n  \"sizeBytes\": 24500\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /api/v1/tickets/:ticketId/attachments/:attachmentId/complete",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/attachments/{{attachmentId}}/complete"
+          }
+        },
+        {
+          "name": "GET /api/v1/tickets/:ticketId/attachments",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/attachments"
+          }
+        }
+      ]
+    },
+    {
+      "name": "FR-1.05 Inbound Email Webhook",
+      "item": [
+        {
+          "name": "POST /api/v1/webhooks/email/inbound (Create / Thread)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/webhooks/email/inbound",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messageId\": \"<msg-{{$guid}}@mail.haldora-sample.local>\",\n  \"to\": \"support+{{organizationId}}@inbound.deskops.local\",\n  \"from\": \"resident@haldora-sample.local\",\n  \"fromName\": \"Aarav Sharma\",\n  \"subject\": \"Bathroom exhaust fan noisy\",\n  \"textBody\": \"The exhaust fan makes a loud rattling sound.\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin (Audit & Dead-Letter Queue)",
+      "item": [
+        {
+          "name": "GET /api/v1/audit",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/audit?limit=50" }
+        },
+        {
+          "name": "GET /api/v1/admin/dead-letter",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/admin/dead-letter" }
+        },
+        {
+          "name": "POST /api/v1/admin/dead-letter/:jobId/replay",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/dead-letter/{{jobId}}/replay"
+          }
+        }
+      ]
+    }
+  ]
+}

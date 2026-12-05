@@ -61,3 +61,8 @@ Backend/.agents/
 Backend/.claude/
 Backend/.cursor/
 Backend/.devin/
+
+# Local attachment storage & keys
+.uploads/
+Backend/.uploads/
+.ssh/

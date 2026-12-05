@@ -5,6 +5,8 @@ import {
   allowRoles,
 } from "../../middlewares/auth.middleware";
 import { requireTenant } from "../../middlewares/tenant.middleware";
+import { idempotencyMiddleware } from "../../middlewares/idempotency.middleware";
+import { ticketAttachmentRouter } from "../attachments/attachment.routes";
 import {
   createTicket,
   getTicket,
@@ -13,9 +15,12 @@ import {
   assignTicket,
   mergeTickets,
 } from "./ticket.controller";
+
 const router = Router();
+
 router.use(authenticate);
 router.use(requireTenant);
+
 router.post(
   "/",
   allowRoles(
@@ -23,6 +28,7 @@ router.post(
     UserRole.SERVICE_DESK,
     UserRole.RESIDENT,
   ),
+  idempotencyMiddleware,
   createTicket,
 );
 router.get("/", listTickets);
@@ -52,4 +58,7 @@ router.patch(
   ),
   mergeTickets,
 );
+
+router.use("/:ticketId/attachments", ticketAttachmentRouter);
+
 export default router;

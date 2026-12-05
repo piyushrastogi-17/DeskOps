@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -38,18 +37,49 @@ enum UserRole {
   RESIDENT
 }
 
+enum AttachmentStatus {
+  PENDING
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum EmailIngestionAction {
+  TICKET_CREATED
+  REPLY_APPENDED
+  IGNORED
+}
+
+enum DeadLetterStatus {
+  FAILED
+  REPLAYED
+}
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users         User[]
-  refreshTokens RefreshToken[]
-  tickets       Ticket[]
-  ticketEvents  TicketEvent[]
-  comments      Comment[]
-  watchers      Watcher[]
+  users                User[]
+  refreshTokens        RefreshToken[]
+  tickets              Ticket[]
+  ticketEvents         TicketEvent[]
+  comments             Comment[]
+  watchers             Watcher[]
+  properties           Property[]
+  units                Unit[]
+  residents            Resident[]
+  skills               Skill[]
+  technicians          Technician[]
+  technicianSkills     TechnicianSkill[]
+  technicianProperties TechnicianProperty[]
+  attachments          Attachment[]
+  emailIngestionLogs   EmailIngestionLog[]
+  idempotencyKeys      IdempotencyKey[]
+  auditLogs            AuditLog[]
+  deadLetterJobs       DeadLetterJob[]
 }
 
 model User {
@@ -63,24 +93,28 @@ model User {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  organization    Organization   @relation(fields: [organizationId], references: [id])
-  refreshTokens   RefreshToken[]
-  assignedTickets Ticket[]       @relation("TicketAssignee")
-  createdTickets  Ticket[]       @relation("TicketCreator")
-  watchers        Watcher[]
+  organization      Organization   @relation(fields: [organizationId], references: [id])
+  refreshTokens     RefreshToken[]
+  assignedTickets   Ticket[]       @relation("TicketAssignee")
+  createdTickets    Ticket[]       @relation("TicketCreator")
+  watchers          Watcher[]
+  residentProfiles  Resident[]
+  technicianProfile Technician?
+  attachments       Attachment[]
 
+  @@unique([id, organizationId])
   @@unique([organizationId, email])
   @@index([organizationId, role])
 }
 
 model RefreshToken {
-  id             String   @id @default(uuid())
+  id             String    @id @default(uuid())
   organizationId String
   userId         String
-  tokenHash      String   @unique
+  tokenHash      String    @unique
   expiresAt      DateTime
   revokedAt      DateTime?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime  @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id])
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -92,11 +126,14 @@ model RefreshToken {
 model Ticket {
   id             String         @id @default(uuid())
   organizationId String
+  propertyId     String?
+  unitId         String?
   assignedToId   String?
   assignedTo     User?          @relation("TicketAssignee", fields: [assignedToId], references: [id])
   createdById    String?
   createdBy      User?          @relation("TicketCreator", fields: [createdById], references: [id])
   mergedIntoId   String?
+  replyToken     String?        @unique
   title          String
   description    String
   status         TicketStatus   @default(NEW)
@@ -106,18 +143,24 @@ model Ticket {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id])
+  organization Organization  @relation(fields: [organizationId], references: [id])
+  property     Property?     @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  unit         Unit?         @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Restrict)
   events       TicketEvent[]
   comments     Comment[]
   watchers     Watcher[]
+  attachments  Attachment[]
 
   mergedInto Ticket?  @relation("TicketMerge", fields: [mergedIntoId], references: [id])
   duplicates Ticket[] @relation("TicketMerge")
 
+  @@unique([id, organizationId])
   @@index([organizationId, status, createdAt])
   @@index([organizationId, assignedToId])
   @@index([organizationId, mergedIntoId])
   @@index([organizationId, createdById])
+  @@index([organizationId, propertyId])
+  @@index([organizationId, unitId])
 }
 
 model TicketEvent {
@@ -167,4 +210,228 @@ model Watcher {
   @@unique([ticketId, userId])
   @@index([organizationId, ticketId])
   @@index([organizationId, userId])
+}
+
+model Property {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  address        String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization         Organization         @relation(fields: [organizationId], references: [id])
+  units                Unit[]
+  tickets              Ticket[]
+  technicianProperties TechnicianProperty[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, name])
+  @@index([organizationId, isActive])
+}
+
+model Unit {
+  id             String   @id @default(uuid())
+  organizationId String
+  propertyId     String
+  label          String
+  floor          Int?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  property     Property     @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  residents    Resident[]
+  tickets      Ticket[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, propertyId, label])
+  @@index([organizationId, propertyId])
+}
+
+model Resident {
+  id             String    @id @default(uuid())
+  organizationId String
+  unitId         String
+  userId         String?
+  name           String
+  email          String
+  phone          String?
+  stayStart      DateTime?
+  stayEnd        DateTime?
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  unit         Unit         @relation(fields: [unitId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  user         User?        @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, unitId, email])
+  @@index([organizationId, unitId])
+  @@index([organizationId, userId])
+}
+
+model Skill {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  createdAt      DateTime @default(now())
+
+  organization     Organization      @relation(fields: [organizationId], references: [id])
+  technicianSkills TechnicianSkill[]
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model Technician {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String   @unique
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id])
+  user         User                 @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  skills       TechnicianSkill[]
+  properties   TechnicianProperty[]
+
+  @@unique([id, organizationId])
+  @@unique([userId, organizationId])
+  @@index([organizationId, isActive])
+}
+
+model TechnicianSkill {
+  id             String   @id @default(uuid())
+  organizationId String
+  technicianId   String
+  skillId        String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  technician   Technician   @relation(fields: [technicianId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  skill        Skill        @relation(fields: [skillId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([organizationId, technicianId, skillId])
+  @@index([organizationId, technicianId])
+  @@index([organizationId, skillId])
+}
+
+model TechnicianProperty {
+  id             String   @id @default(uuid())
+  organizationId String
+  technicianId   String
+  propertyId     String
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  technician   Technician   @relation(fields: [technicianId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  property     Property     @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([organizationId, technicianId, propertyId])
+  @@index([organizationId, technicianId])
+  @@index([organizationId, propertyId])
+}
+
+model Attachment {
+  id               String           @id @default(uuid())
+  organizationId   String
+  ticketId         String
+  uploadedById     String
+  originalFileName String
+  storageKey       String           @unique
+  thumbnailKey     String?
+  contentType      String
+  sizeBytes        Int
+  status           AttachmentStatus @default(PENDING)
+  failureReason    String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  ticket       Ticket       @relation(fields: [ticketId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  uploadedBy   User         @relation(fields: [uploadedById, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId, ticketId, createdAt])
+  @@index([organizationId, status])
+}
+
+model EmailIngestionLog {
+  id             String               @id @default(uuid())
+  organizationId String
+  messageId      String
+  senderEmail    String
+  subject        String
+  ticketId       String?
+  commentId      String?
+  action         EmailIngestionAction
+  createdAt      DateTime             @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, messageId])
+  @@index([organizationId, createdAt])
+}
+
+model IdempotencyKey {
+  id             String   @id @default(uuid())
+  organizationId String
+  key            String
+  method         String
+  path           String
+  requestHash    String
+  statusCode     Int
+  responseBody   Json
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, key])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id             String   @id @default(uuid())
+  organizationId String
+  actorId        String?
+  actorRole      String?
+  entity         String
+  entityId       String
+  action         String
+  previousValue  Json?
+  newValue       Json?
+  requestId      String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, entity, entityId])
+}
+
+model DeadLetterJob {
+  id             String           @id @default(uuid())
+  organizationId String
+  queueName      String
+  jobId          String
+  jobName        String
+  payload        Json
+  errorMessage   String
+  attemptsMade   Int              @default(0)
+  status         DeadLetterStatus @default(FAILED)
+  replayedAt     DateTime?
+  replayedById   String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, status, createdAt])
 }

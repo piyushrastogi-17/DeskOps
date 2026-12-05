@@ -1,208 +1,95 @@
+# DeskOps — Multi-Tenant Service Desk Platform (v1.0.0)
 
-# DeskOps — Service Desk Platform
+DeskOps is a multi-tenant service desk platform built for facilities management companies to manage properties, units, residents, technicians, and maintenance tickets with strict tenant isolation, role-based access control, real-time updates, attachments, inbound email threading, and full auditability.
 
-DeskOps is a multi-tenant service desk platform designed to help facilities teams manage maintenance requests, coordinate technicians, and maintain a clear record of ticket activity.
+**Phase 1 Release:** `v1.0.0` (Ticketing Core) · **Assigned Client:** Haldora Suites Pvt Ltd
 
-The Phase 1 focus is the **Ticketing Core**: ticket management, controlled status transitions, tenant isolation, comments, client-specific reopening rules, and duplicate-ticket handling.
+---
 
-## Features
+## Implemented Capabilities (Phase 1)
 
-- **Authentication and tenant-aware access:** Backend authentication and tenant-context middleware.
-- **Ticket lifecycle:** Controlled ticket status transitions.
-- **Haldora Suites client rule:** Resolved tickets can be reopened within seven days with a mandatory reason code.
-- **Comments:** Public comments and staff-only internal comments.
-- **Duplicate ticket merge (CR-1):** Merge duplicate tickets into an original ticket, transfer comments and watchers, and close the duplicate.
-- **API validation:** Request validation using Zod.
-- **Automated tests:** Tests for key ticket and comment behaviours.
-- **Docker-based infrastructure:** Containerised local development environment.
+- **FR-1.01 Organisation Model:** Multi-tenant `Organization`, `Property`, `Unit`, `Resident`, `Skill`, `Technician`, `TechnicianSkill`, and `TechnicianProperty` with database-enforced compound tenant foreign keys and technician property-coverage validation on assignment.
+- **FR-1.02 Ticket Lifecycle:** Strict 7-state machine (`NEW → TRIAGED → ASSIGNED → IN_PROGRESS ⇄ ON_HOLD → RESOLVED → CLOSED`) with concurrency-safe conditional updates.
+- **FR-1.03 Ticket History:** Immutable chronological `TicketEvent` timeline written transactionally with actor and timestamp.
+- **FR-1.04 Attachments:** Presigned upload URLs (S3 / Cloudflare R2 or HMAC-signed local storage), 10 MB configurable limit, server-side magic-byte inspection (`PNG`, `JPEG`, `WEBP`, `GIF`, `PDF`), and BullMQ + `sharp` thumbnail worker with exponential backoff and dead-letter queue.
+- **FR-1.05 Email-to-Ticket:** Inbound email webhook (`POST /api/v1/webhooks/email/inbound`) with `[TKT-...]` reply tokens, reply threading, `messageId` idempotency, and tenant isolation.
+- **FR-1.06 Real-Time Updates:** Authenticated Socket.io server with tenant/role room authorization and live React query updates without page reload.
+- **FR-1.07 Comments:** Public comments and staff-only internal notes enforced across REST and Socket.io.
+- **FR-1.08 Haldora Suites Rule:** Resolved tickets can be reopened only within 7 days with a mandatory reason code (`ISSUE_NOT_FIXED`, `ISSUE_RECURRED`, `INCORRECT_RESOLUTION`, `OTHER`).
+- **CR-1 Duplicate Merging:** Transactional merge closing the duplicate, moving comments & watchers to the original, and recording merge events on both tickets.
+- **NFRs & Operations:** OpenAPI docs at `/docs`, cursor pagination, `Idempotency-Key` deduplication, `/health` & `/ready` probes, rate limiting, pino JSON logs with redaction, Sentry hooks, Admin Audit Log & Dead-Letter Queue UI, Docker Compose (Postgres + Redis + API + Worker + Frontend), Render Blueprint (`render.yaml`), and GitHub Actions CI with Gitleaks secret scanning.
+
+---
 
 ## Tech Stack
 
-| Technology | Purpose |
-|---|---|
-| Node.js | Backend runtime |
-| TypeScript | Type-safe development |
-| Express.js | REST API |
-| PostgreSQL | Database |
-| Prisma | ORM |
-| Redis | Infrastructure for caching/queues |
-| Zod | Request validation |
-| Vitest | Testing |
-| Supertest | API testing |
-| Docker | Containerisation |
-| GitHub Actions | CI |
+- **Frontend:** React 18, TypeScript, Vite 8, TanStack Query, React Hook Form, Zod, Tailwind CSS v4, Socket.io Client, Sentry React, Playwright
+- **Backend:** Node.js 22, TypeScript, Express 5, Prisma 6, PostgreSQL 16, Redis 7, BullMQ, Socket.io, AWS SDK v3 (S3/R2), Sharp, Swagger UI, Pino, Sentry Node, Vitest, Supertest
 
-## Architecture
+---
 
-The backend follows a layered architecture to separate HTTP handling, business logic, data access and validation.
+## Local Setup
 
-```text
-backend/
-├── src/
-│   ├── app.ts
-│   └── modules/
-│       ├── auth/
-│       ├── tickets/
-│       └── comments/
-├── prisma/
-├── tests/
-└── ...
+### Prerequisites
+- Node.js 22+, PostgreSQL 16, Redis 7 (optional locally; included in Docker Compose), Docker Desktop (optional)
+
+### 1. Backend
+```bash
+cd Backend
+cp .env.example .env   # fill DATABASE_URL, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET
+npm ci
+npx prisma generate
+npx prisma migrate deploy
+npm run seed           # creates labelled Haldora Suites sample accounts
+npm run dev            # API + Socket.io on http://localhost:5000 (Swagger at /docs)
+npm run dev:worker     # optional: BullMQ worker (requires REDIS_URL)
 ```
 
-### Module Responsibilities
+### 2. Frontend
+```bash
+cd Frontend
+cp .env.example .env
+npm ci
+npm run dev            # Vite dev server on http://localhost:5173
+```
 
-- **Routes:** Define API endpoints.
-- **Controllers:** Handle HTTP requests and responses.
-- **Services:** Implement business logic.
-- **Repositories:** Handle database operations.
-- **Validation:** Validate incoming request payloads.
-- **Tests:** Verify behaviour and access control.
+### 3. Docker Compose (Full Stack: Postgres + Redis + API + Worker + Frontend)
+```bash
+cp .env.docker.example .env.docker
+docker compose up -d --build
+docker compose exec backend npx prisma migrate deploy
+docker compose exec backend npm run seed
+```
+- Frontend: http://localhost:3000
+- Backend API & Swagger Docs: http://localhost:5000/docs
 
-## Implemented Features
+---
 
-### 1. Ticket State Machine
-
-Ticket statuses include:
-
-`NEW` · `TRIAGED` · `ASSIGNED` · `IN_PROGRESS` · `ON_HOLD` · `RESOLVED` · `CLOSED`
-
-Transitions are controlled by the ticket workflow.
-
-### 2. Haldora Suites Reopening Rule
-
-Resolved tickets can be reopened within seven days, subject to the implemented rule and a mandatory reason code.
-
-Supported reason codes:
-
-- `ISSUE_NOT_FIXED`
-- `ISSUE_RECURRED`
-- `INCORRECT_RESOLUTION`
-- `OTHER`
-
-These are the codes the API accepts today. The agreed list is `NOT_FIXED`, `CAME_BACK`, `PARTLY_DONE`, `CAUSED_NEW_PROBLEM` and `MARKED_RESOLVED_BY_MISTAKE` (design doc §4.3 and §4.9); the code will be updated to match.
-
-### 3. Comments
-
-- Public comments are visible to residents and permitted staff.
-- Internal comments are restricted to authorised staff.
-- Comment retrieval respects tenant and visibility rules.
-- Comment creation is restricted for merged tickets.
-
-### 4. Duplicate Ticket Merge — CR-1
-
-The duplicate merge workflow consolidates duplicate requests into an original ticket, transfers relevant comments and watchers, and closes the duplicate while retaining the merge record.
-
-## Prerequisites
-
-- Node.js 22
-- npm
-- Docker
-- Docker Compose
-- PostgreSQL
-- Redis
-
-## Getting Started
-
-### 1. Clone the repository
+## Testing & Verification Commands
 
 ```bash
-git clone <repository-url>
-cd DeskOps/backend
+# Backend typecheck, build & Vitest suite with V8 coverage
+cd Backend
+npm run typecheck
+npm run build
+npm run test:coverage
+
+# Frontend lint, production build & Playwright E2E
+cd Frontend
+npm run lint
+npm run build
+npm run test:e2e
 ```
 
-### 2. Install dependencies
+---
 
-```bash
-npm install
-```
+## Documentation
 
-### 3. Configure environment variables
-
-Create a `.env` file using `.env.example` as a reference.
-
-Never commit real credentials, tokens, or production secrets.
-
-### 4. Start infrastructure
-
-Start the PostgreSQL and Redis services using the project's Docker Compose configuration.
-
-```bash
-docker compose up -d
-```
-
-### 5. Run database migrations
-
-```bash
-npx prisma migrate dev
-```
-
-### 6. Start the backend
-
-```bash
-npm run dev
-```
-
-## Testing
-
-Focused tests used during development:
-
-```bash
-npx vitest run src/modules/tickets/ticket.reopen.test.ts
-npx vitest run src/modules/comments/comment.test.ts
-npx tsc --noEmit
-```
-
-## API
-
-The backend exposes versioned REST API endpoints under:
-
-```text
-/api/v1
-```
-
-Comments endpoint:
-
-```text
-/api/v1/comments
-```
-
-Refer to the API route definitions and project documentation for the complete endpoint list and payload specifications.
-
-## Security and Tenant Isolation
-
-- Tenant context is derived from authenticated request context.
-- Tenant-owned operations must be scoped to the relevant organisation.
-- Public and internal comment visibility is enforced.
-- Request payloads are validated.
-- Secrets must be stored in environment variables.
-- Cross-tenant data access must be restricted.
-
-## Change Request CR-1
-
-### Duplicate Ticket Merge
-
-The change request consolidates duplicate tickets into an original ticket.
-
-- The duplicate ticket is closed.
-- Comments are transferred to the original ticket.
-- Watchers are transferred to the original ticket.
-- The merge operation retains an auditable record.
-
-## Development Workflow
-
-1. Work on a feature branch.
-2. Implement the feature in the relevant module.
-3. Add or update tests.
-4. Run focused tests and TypeScript checks.
-5. Commit changes using clear commit messages.
-6. Push changes and verify CI.
-
-## Project Status
-
-Phase 1 development includes the ticketing workflow, Haldora Suites reopening rule, comments, and duplicate-ticket merge.
-
-Deployment URLs, production release status, complete API documentation, and additional acceptance-test evidence should be added once verified.
-
-## License
-
-Add the applicable license information here if the project is distributed under a license.
+- [Project Audit & Traceability Matrix](docs/PROJECT_AUDIT.md)
+- [Technical Design Document](docs/TECHNICAL_DESIGN.md)
+- [CR-1 Duplicate Merge Impact Estimate](docs/CR-1-IMPACT-ESTIMATE.md)
+- [Test & Coverage Report](docs/TEST_REPORT.md)
+- [Deployment & Operations Runbook](docs/DEPLOYMENT_RUNBOOK.md)
+- [v1.0.0 Release Notes](docs/RELEASE_NOTES.md)
+- [Architecture Decision Records](docs/adr/README.md)
+- [Postman API Collection](docs/API_COLLECTION/deskops-v1.postman_collection.json)

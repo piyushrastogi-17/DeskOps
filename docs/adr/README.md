@@ -23,13 +23,7 @@ else we considered, and what it costs us.
 | [0006](0006-client-reopen-rule.md) | Haldora Suites reopen rule: 7-day window and fixed reason codes | Accepted | FR-1.08, AC-1.5 |
 | [0007](0007-merge-duplicate-tickets.md) | Merge duplicate tickets in one transaction (CR-1) | Accepted | CR-1, AC-1.4 |
 | [0008](0008-frontend-standard-stack.md) | Align the frontend with the programme's standard stack | Accepted | §7 |
-
-## Still to write
-
-Write these when the feature is built, so they describe real code:
-
-- BullMQ and Redis for jobs, retries and the dead-letter queue (NFR-06, FR-1.04)
-- S3-compatible storage with presigned uploads (FR-1.04)
-- Socket.io rooms and tenant/role filtering for real-time updates (FR-1.06)
-- Email-to-ticket webhook and reply-token format (FR-1.05)
-- Role checks: where the permission matrix lives in code (NFR-02)
+| [0009](0009-organisation-model-compound-fks.md) | Organisation model with database-enforced compound tenant foreign keys | Accepted | FR-1.01, NFR-01 |
+| [0010](0010-attachments-s3-and-bullmq-worker.md) | Presigned attachments with server-side signature checks & BullMQ thumbnail worker | Accepted | FR-1.04, NFR-06, NFR-07 |
+| [0011](0011-email-to-ticket-webhook.md) | Inbound email-to-ticket mock webhook & reply token threading | Accepted | FR-1.05, NFR-01, NFR-03 |
+| [0012](0012-realtime-socketio-tenant-rooms.md) | Authenticated Socket.io rooms with tenant & role isolation | Accepted | FR-1.06, NFR-01, NFR-02 |

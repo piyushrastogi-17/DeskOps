@@ -1,4 +1,3 @@
-
 import { UserRole } from "@prisma/client";
 import prisma from "../../config/database";
 import { CreateCommentInput } from "./comment.validation";
@@ -24,14 +23,14 @@ export const createComment = async (
   ticketId: string,
   authorId: string,
   requestingUserRole: UserRole,
-  input: CreateCommentInput
+  input: CreateCommentInput,
 ) => {
   const isStaff = isStaffRole(requestingUserRole);
 
   if (input.isInternal && !isStaff) {
     throw new AppError(
       "You are not authorized to create internal comments",
-      403
+      403,
     );
   }
 
@@ -63,7 +62,7 @@ export const getComments = async (
   organizationId: string,
   ticketId: string,
   userId: string,
-  requestingUserRole: UserRole
+  requestingUserRole: UserRole,
 ) => {
   const isStaff = isStaffRole(requestingUserRole);
 
@@ -79,7 +78,7 @@ export const getComments = async (
     throw new AppError("Ticket not found", 404);
   }
 
-  return prisma.comment.findMany({
+  const comments = await prisma.comment.findMany({
     where: {
       organizationId,
       ticketId,
@@ -89,4 +88,19 @@ export const getComments = async (
       createdAt: "asc",
     },
   });
+
+  const authorIds = [...new Set(comments.map((c) => c.authorId))];
+  const authors =
+    authorIds.length > 0
+      ? await prisma.user.findMany({
+          where: { organizationId, id: { in: authorIds } },
+          select: { id: true, name: true, role: true },
+        })
+      : [];
+  const authorMap = new Map(authors.map((a) => [a.id, a]));
+
+  return comments.map((comment) => ({
+    ...comment,
+    author: authorMap.get(comment.authorId) ?? null,
+  }));
 };

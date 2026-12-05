@@ -1,18 +1,68 @@
-
 name: DeskOps CI
 
 on:
   push:
     branches:
       - Piyush-Rastogi
+      - main
+    tags:
+      - "v*"
   pull_request:
     branches:
       - Piyush-Rastogi
+      - main
 
 jobs:
-  backend:
-    name: Backend Checks
+  secret-scan:
+    name: Secret Scanning (NFR-07)
     runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  backend:
+    name: Backend Typecheck, Build & Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: deskops
+          POSTGRES_PASSWORD: deskops_ci_password
+          POSTGRES_DB: deskops_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U deskops -d deskops_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      NODE_ENV: test
+      PORT: "5000"
+      DATABASE_URL: postgresql://deskops:deskops_ci_password@localhost:5432/deskops_db?schema=public
+      CLIENT_URL: http://localhost:5173
+      JWT_ACCESS_SECRET: ci-only-access-secret-do-not-use-in-production-0123456789abcdef
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-do-not-use-in-production-0123456789abcdef
 
     steps:
       - name: Checkout code
@@ -33,6 +83,10 @@ jobs:
         working-directory: Backend
         run: npx prisma generate
 
+      - name: Apply Prisma migrations
+        working-directory: Backend
+        run: npx prisma migrate deploy
+
       - name: TypeScript check
         working-directory: Backend
         run: npm run typecheck
@@ -41,8 +95,12 @@ jobs:
         working-directory: Backend
         run: npm run build
 
+      - name: Run Vitest suite with coverage
+        working-directory: Backend
+        run: npm run test:coverage
+
   frontend:
-    name: Frontend Checks
+    name: Frontend Lint & Production Build
     runs-on: ubuntu-latest
 
     steps:
@@ -67,3 +125,64 @@ jobs:
       - name: Build frontend
         working-directory: Frontend
         run: npm run build
+
+  e2e:
+    name: Playwright E2E Main User Journeys
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: deskops
+          POSTGRES_PASSWORD: deskops_ci_password
+          POSTGRES_DB: deskops_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U deskops -d deskops_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      NODE_ENV: test
+      PORT: "5000"
+      DATABASE_URL: postgresql://deskops:deskops_ci_password@localhost:5432/deskops_db?schema=public
+      CLIENT_URL: http://localhost:5173
+      JWT_ACCESS_SECRET: ci-only-access-secret-do-not-use-in-production-0123456789abcdef
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-do-not-use-in-production-0123456789abcdef
+      VITE_API_URL: http://localhost:5000
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install backend & start server
+        working-directory: Backend
+        run: |
+          npm ci
+          npx prisma generate
+          npx prisma migrate deploy
+          npm run build
+          nohup npm start > /tmp/backend.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:5000/ready; then break; fi
+            sleep 1
+          done
+
+      - name: Install frontend & Playwright Chromium
+        working-directory: Frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests
+        working-directory: Frontend
+        run: npm run test:e2e

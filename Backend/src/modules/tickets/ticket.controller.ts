@@ -1,7 +1,11 @@
-
-import { createTicketSchema, updateTicketStatusSchema } from "./ticket.validation";
+import { TicketPriority, TicketStatus } from "@prisma/client";
 import type { Request, Response, NextFunction } from "express";
-
+import {
+  assignTicketSchema,
+  createTicketSchema,
+  mergeTicketSchema,
+  updateTicketStatusSchema,
+} from "./ticket.validation";
 import * as ticketService from "./ticket.service";
 
 export async function createTicket(
@@ -16,17 +20,20 @@ export async function createTicket(
       return res.status(400).json({
         success: false,
         error: {
+          code: "VALIDATION_ERROR",
           message: "Validation failed.",
           details: validation.error.flatten(),
+          requestId: req.requestId,
         },
       });
     }
 
-    const { organizationId, userId } = req.auth!;
+    const { organizationId, userId, role } = req.auth!;
     const ticket = await ticketService.createTicket(
       organizationId,
       userId,
       validation.data,
+      { actorRole: role, requestId: req.requestId },
     );
 
     return res.status(201).json({
@@ -46,15 +53,48 @@ export async function listTickets(
 ) {
   try {
     const { organizationId, userId, role } = req.auth!;
-    const tickets = await ticketService.listTickets(
+    const status =
+      typeof req.query.status === "string" &&
+      Object.values(TicketStatus).includes(req.query.status as TicketStatus)
+        ? (req.query.status as TicketStatus)
+        : undefined;
+    const priority =
+      typeof req.query.priority === "string" &&
+      Object.values(TicketPriority).includes(req.query.priority as TicketPriority)
+        ? (req.query.priority as TicketPriority)
+        : undefined;
+    const propertyId =
+      typeof req.query.propertyId === "string" && req.query.propertyId.trim()
+        ? req.query.propertyId.trim()
+        : undefined;
+    const search =
+      typeof req.query.search === "string" && req.query.search.trim()
+        ? req.query.search.trim()
+        : undefined;
+    const cursor =
+      typeof req.query.cursor === "string" && req.query.cursor.trim()
+        ? req.query.cursor.trim()
+        : undefined;
+    const rawLimit =
+      typeof req.query.limit === "string"
+        ? Number.parseInt(req.query.limit, 10)
+        : undefined;
+    const limit =
+      rawLimit && Number.isFinite(rawLimit) && rawLimit > 0
+        ? Math.min(rawLimit, 100)
+        : undefined;
+
+    const result = await ticketService.listTicketsPaginated(
       organizationId,
       userId,
       role,
+      { status, priority, propertyId, search, cursor, limit },
     );
 
     return res.status(200).json({
       success: true,
-      data: tickets,
+      data: result.items,
+      pagination: result.pagination,
     });
   } catch (error) {
     return next(error);
@@ -73,8 +113,10 @@ export async function updateTicketStatus(
       return res.status(400).json({
         success: false,
         error: {
+          code: "VALIDATION_ERROR",
           message: "Validation failed.",
           details: validation.error.flatten(),
+          requestId: req.requestId,
         },
       });
     }
@@ -87,6 +129,7 @@ export async function updateTicketStatus(
       role,
       validation.data.status,
       validation.data.reasonCode,
+      req.requestId,
     );
 
     return res.status(200).json({
@@ -98,19 +141,43 @@ export async function updateTicketStatus(
     if (error instanceof Error) {
       if (
         error.message.startsWith("Invalid status transition:") ||
-        error.message === "Ticket can only be reopened within 7 days of resolution." ||
-        error.message === "A valid reason code is required to reopen a ticket."
+        error.message ===
+          "Ticket can only be reopened within 7 days of resolution." ||
+        error.message ===
+          "A valid reason code is required to reopen a ticket."
       ) {
         return res.status(400).json({
           success: false,
-          error: { message: error.message },
+          error: {
+            code: "INVALID_TRANSITION",
+            message: error.message,
+            requestId: req.requestId,
+          },
         });
       }
 
       if (error.message === "Ticket not found.") {
         return res.status(404).json({
           success: false,
-          error: { message: error.message },
+          error: {
+            code: "NOT_FOUND",
+            message: error.message,
+            requestId: req.requestId,
+          },
+        });
+      }
+
+      if (
+        error.message ===
+        "Ticket status changed concurrently. Please retry."
+      ) {
+        return res.status(409).json({
+          success: false,
+          error: {
+            code: "CONFLICT",
+            message: error.message,
+            requestId: req.requestId,
+          },
         });
       }
     }
@@ -142,7 +209,11 @@ export async function getTicket(
     if (error instanceof Error && error.message === "Ticket not found.") {
       return res.status(404).json({
         success: false,
-        error: { message: "Ticket not found." },
+        error: {
+          code: "NOT_FOUND",
+          message: "Ticket not found.",
+          requestId: req.requestId,
+        },
       });
     }
 
@@ -156,24 +227,27 @@ export async function assignTicket(
   next: NextFunction,
 ) {
   try {
-    const { organizationId, userId } = req.auth!;
-    const { technicianId } = req.body;
-    const ticketId = req.params.ticketId as string;
-
-    if (typeof technicianId !== "string" || !technicianId.trim()) {
+    const parsed = assignTicketSchema.safeParse(req.body);
+    if (!parsed.success) {
       return res.status(400).json({
         success: false,
         error: {
+          code: "VALIDATION_ERROR",
           message: "A valid technicianId is required.",
+          requestId: req.requestId,
         },
       });
     }
 
+    const { organizationId, userId, role } = req.auth!;
+    const ticketId = req.params.ticketId as string;
+
     const ticket = await ticketService.assignTicket(
       organizationId,
       ticketId,
-      technicianId,
+      parsed.data.technicianId,
       userId,
+      { actorRole: role, requestId: req.requestId },
     );
 
     return res.status(200).json({
@@ -186,7 +260,11 @@ export async function assignTicket(
       if (error.message === "Technician not found.") {
         return res.status(404).json({
           success: false,
-          error: { message: error.message },
+          error: {
+            code: "NOT_FOUND",
+            message: error.message,
+            requestId: req.requestId,
+          },
         });
       }
 
@@ -196,7 +274,11 @@ export async function assignTicket(
       ) {
         return res.status(409).json({
           success: false,
-          error: { message: error.message },
+          error: {
+            code: "CONFLICT",
+            message: error.message,
+            requestId: req.requestId,
+          },
         });
       }
     }
@@ -205,34 +287,33 @@ export async function assignTicket(
   }
 }
 
-
 export async function mergeTickets(
   req: Request,
   res: Response,
   next: NextFunction,
 ) {
   try {
-    const { organizationId, userId } = req.auth!;
-    const duplicateTicketId = req.params.ticketId as string;
-    const { originalTicketId } = req.body;
-
-    if (
-      typeof originalTicketId !== "string" ||
-      !originalTicketId.trim()
-    ) {
+    const parsed = mergeTicketSchema.safeParse(req.body);
+    if (!parsed.success) {
       return res.status(400).json({
         success: false,
         error: {
+          code: "VALIDATION_ERROR",
           message: "A valid originalTicketId is required.",
+          requestId: req.requestId,
         },
       });
     }
 
+    const { organizationId, userId, role } = req.auth!;
+    const duplicateTicketId = req.params.ticketId as string;
+
     const ticket = await ticketService.mergeTickets(
       organizationId,
       duplicateTicketId,
-      originalTicketId,
+      parsed.data.originalTicketId,
       userId,
+      { actorRole: role, requestId: req.requestId },
     );
 
     return res.status(200).json({
@@ -249,14 +330,22 @@ export async function mergeTickets(
       ) {
         return res.status(400).json({
           success: false,
-          error: { message: error.message },
+          error: {
+            code: "INVALID_MERGE",
+            message: error.message,
+            requestId: req.requestId,
+          },
         });
       }
 
       if (error.message === "One or both tickets not found.") {
         return res.status(404).json({
           success: false,
-          error: { message: error.message },
+          error: {
+            code: "NOT_FOUND",
+            message: error.message,
+            requestId: req.requestId,
+          },
         });
       }
 
@@ -266,7 +355,11 @@ export async function mergeTickets(
       ) {
         return res.status(409).json({
           success: false,
-          error: { message: error.message },
+          error: {
+            code: "CONFLICT",
+            message: error.message,
+            requestId: req.requestId,
+          },
         });
       }
     }

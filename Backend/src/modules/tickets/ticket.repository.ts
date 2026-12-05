@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import {
   Prisma,
   TicketPriority,
@@ -5,17 +6,42 @@ import {
   UserRole,
 } from "@prisma/client";
 import prisma from "../../config/database";
+import { AppError } from "../../utils/app-error";
+
 type CreateTicketInput = {
   title: string;
   description: string;
   priority?: TicketPriority;
+  propertyId?: string;
+  unitId?: string;
 };
+
 type UpdateTicketInput = {
   title?: string;
   description?: string;
   priority?: TicketPriority;
   status?: TicketStatus;
 };
+
+const ticketRelationSelect = {
+  assignedTo: {
+    select: { id: true, name: true, email: true },
+  },
+  createdBy: {
+    select: { id: true, name: true, email: true },
+  },
+  property: {
+    select: { id: true, name: true, address: true },
+  },
+  unit: {
+    select: { id: true, label: true, floor: true },
+  },
+} as const;
+
+function generateTicketReplyToken(): string {
+  return `TKT-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+}
+
 function ticketAccessFilter(
   organizationId: string,
   userId?: string,
@@ -29,21 +55,56 @@ function ticketAccessFilter(
   }
   return where;
 }
+
 export async function createTicket(
   organizationId: string,
   creatorId: string,
   input: CreateTicketInput,
 ) {
+  let resolvedPropertyId: string | undefined = input.propertyId;
+  let resolvedUnitId: string | undefined = input.unitId;
+
+  if (input.propertyId) {
+    const property = await prisma.property.findFirst({
+      where: { id: input.propertyId, organizationId },
+    });
+    if (!property) {
+      throw new AppError("Property not found.", 404);
+    }
+  }
+
+  if (input.unitId) {
+    const unit = await prisma.unit.findFirst({
+      where: { id: input.unitId, organizationId },
+    });
+    if (!unit) {
+      throw new AppError("Unit not found.", 404);
+    }
+    if (resolvedPropertyId && unit.propertyId !== resolvedPropertyId) {
+      throw new AppError(
+        "The selected unit does not belong to the specified property.",
+        400,
+      );
+    }
+    resolvedPropertyId = unit.propertyId;
+    resolvedUnitId = unit.id;
+  }
+
   return prisma.ticket.create({
     data: {
       organizationId,
       createdById: creatorId,
+      propertyId: resolvedPropertyId,
+      unitId: resolvedUnitId,
+      replyToken: generateTicketReplyToken(),
       title: input.title,
       description: input.description,
       priority: input.priority ?? TicketPriority.MEDIUM,
     },
+    include: ticketRelationSelect,
   });
 }
+
 export async function getTickets(
   organizationId: string,
   userId: string,
@@ -51,28 +112,109 @@ export async function getTickets(
 ) {
   return prisma.ticket.findMany({
     where: ticketAccessFilter(organizationId, userId, role),
-    orderBy: { createdAt: "desc" },
+    include: ticketRelationSelect,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
 }
+
+export async function getTicketsPaginated(
+  organizationId: string,
+  userId: string,
+  role: UserRole,
+  options?: {
+    status?: TicketStatus;
+    priority?: TicketPriority;
+    propertyId?: string;
+    search?: string;
+    cursor?: string;
+    limit?: number;
+  },
+) {
+  const limit = Math.min(Math.max(options?.limit ?? 50, 1), 100);
+  const where: Prisma.TicketWhereInput = {
+    ...ticketAccessFilter(organizationId, userId, role),
+    ...(options?.status ? { status: options.status } : {}),
+    ...(options?.priority ? { priority: options.priority } : {}),
+    ...(options?.propertyId ? { propertyId: options.propertyId } : {}),
+    ...(options?.search
+      ? {
+          OR: [
+            { title: { contains: options.search, mode: "insensitive" } },
+            { description: { contains: options.search, mode: "insensitive" } },
+            { replyToken: { contains: options.search, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+
+  const rows = await prisma.ticket.findMany({
+    where,
+    include: ticketRelationSelect,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit + 1,
+    ...(options?.cursor
+      ? {
+          cursor: { id: options.cursor },
+          skip: 1,
+        }
+      : {}),
+  });
+
+  const hasMore = rows.length > limit;
+  const items = hasMore ? rows.slice(0, limit) : rows;
+  const nextCursor = hasMore ? items[items.length - 1]?.id ?? null : null;
+
+  return {
+    items,
+    pagination: {
+      limit,
+      hasMore,
+      nextCursor,
+    },
+  };
+}
+
 export async function getTicketById(
   organizationId: string,
   ticketId: string,
   userId?: string,
   role?: UserRole,
 ) {
-  return prisma.ticket.findFirst({
+  const ticket = await prisma.ticket.findFirst({
     where: {
       id: ticketId,
       ...ticketAccessFilter(organizationId, userId, role),
     },
     include: {
+      ...ticketRelationSelect,
       events: {
         where: { organizationId },
         orderBy: { createdAt: "asc" },
       },
     },
   });
+
+  if (!ticket) return null;
+
+  const actorIds = [...new Set(ticket.events.map((e) => e.actorId))];
+  const actors =
+    actorIds.length > 0
+      ? await prisma.user.findMany({
+          where: { organizationId, id: { in: actorIds } },
+          select: { id: true, name: true, role: true },
+        })
+      : [];
+  const actorMap = new Map(actors.map((a) => [a.id, a]));
+
+  return {
+    ...ticket,
+    events: ticket.events.map((event) => ({
+      ...event,
+      actor: actorMap.get(event.actorId) ?? null,
+    })),
+  };
 }
+
 export async function updateTicket(
   organizationId: string,
   ticketId: string,
@@ -90,6 +232,7 @@ export async function updateTicket(
   }
   return getTicketById(organizationId, ticketId);
 }
+
 export async function deleteTicket(
   organizationId: string,
   ticketId: string,
@@ -102,6 +245,7 @@ export async function deleteTicket(
   });
   return result.count === 1;
 }
+
 export async function transitionTicket(
   organizationId: string,
   ticketId: string,
@@ -207,9 +351,11 @@ export async function transitionTicket(
         id: ticketId,
         organizationId,
       },
+      include: ticketRelationSelect,
     });
   });
 }
+
 export async function assignTicket(
   organizationId: string,
   ticketId: string,
@@ -217,17 +363,51 @@ export async function assignTicket(
   actorId: string,
 ) {
   return prisma.$transaction(async (tx) => {
-    const technician = await tx.user.findFirst({
+    const technicianUser = await tx.user.findFirst({
       where: {
         id: technicianId,
         organizationId,
         role: UserRole.TECHNICIAN,
         isActive: true,
       },
+      include: {
+        technicianProfile: {
+          include: {
+            properties: {
+              where: { organizationId },
+              select: { propertyId: true },
+            },
+          },
+        },
+      },
     });
-    if (!technician) {
+    if (!technicianUser) {
       throw new Error("Technician not found.");
     }
+
+    const existingTicket = await tx.ticket.findFirst({
+      where: {
+        id: ticketId,
+        organizationId,
+      },
+      select: {
+        id: true,
+        propertyId: true,
+      },
+    });
+
+    if (existingTicket?.propertyId) {
+      const coveredPropertyIds =
+        technicianUser.technicianProfile?.properties.map((p) => p.propertyId) ??
+        [];
+      if (!coveredPropertyIds.includes(existingTicket.propertyId)) {
+        throw new AppError(
+          "Technician does not cover the property associated with this ticket.",
+          400,
+        );
+      }
+    }
+
     const result = await tx.ticket.updateMany({
       where: {
         id: ticketId,
@@ -261,9 +441,11 @@ export async function assignTicket(
         id: ticketId,
         organizationId,
       },
+      include: ticketRelationSelect,
     });
   });
 }
+
 export async function mergeTickets(
   organizationId: string,
   duplicateTicketId: string,
@@ -344,22 +526,34 @@ export async function mergeTickets(
     if (updateResult.count !== 1) {
       throw new Error("Ticket merge failed due to a concurrent update.");
     }
-    await tx.ticketEvent.create({
-      data: {
-        organizationId,
-        ticketId: duplicateTicketId,
-        actorId,
-        eventType: "TICKET_MERGED",
-        previousStatus: duplicateTicket.status,
-        newStatus: TicketStatus.CLOSED,
-        reasonCode: `MERGED_INTO:${originalTicketId}`,
-      },
+    await tx.ticketEvent.createMany({
+      data: [
+        {
+          organizationId,
+          ticketId: duplicateTicketId,
+          actorId,
+          eventType: "TICKET_MERGED",
+          previousStatus: duplicateTicket.status,
+          newStatus: TicketStatus.CLOSED,
+          reasonCode: `MERGED_INTO:${originalTicketId}`,
+        },
+        {
+          organizationId,
+          ticketId: originalTicketId,
+          actorId,
+          eventType: "TICKET_MERGED",
+          previousStatus: originalTicket.status,
+          newStatus: originalTicket.status,
+          reasonCode: `MERGED_FROM:${duplicateTicketId}`,
+        },
+      ],
     });
     return tx.ticket.findFirst({
       where: {
         id: duplicateTicketId,
         organizationId,
       },
+      include: ticketRelationSelect,
     });
   });
 }

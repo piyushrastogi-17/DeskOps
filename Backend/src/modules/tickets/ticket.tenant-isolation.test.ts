@@ -58,7 +58,8 @@ describe("Ticket tenant isolation", () => {
   });
   afterAll(async () => {
     for (const organizationId of organizationIds) {
-      await prisma.comment.deleteMany({ where: { organizationId } });
+      await prisma.auditLog.deleteMany({ where: { organizationId } });
+    await prisma.comment.deleteMany({ where: { organizationId } });
       await prisma.watcher.deleteMany({ where: { organizationId } });
       await prisma.ticketEvent.deleteMany({ where: { organizationId } });
       await prisma.ticket.deleteMany({ where: { organizationId } });

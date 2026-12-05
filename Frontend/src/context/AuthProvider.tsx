@@ -7,7 +7,14 @@ import {
   setAccessToken,
   setSessionExpiredHandler,
 } from "../services/api";
-import { getMe, login, logout, type LoginInput, type User } from "../services/auth.api";
+import {
+  getMe,
+  login,
+  logout,
+  type LoginInput,
+  type User,
+} from "../services/auth.api";
+import { disconnectRealtimeSocket } from "../services/socket";
 import { AuthContext, type AuthContextValue } from "./auth";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -16,6 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthContextValue["status"]>("loading");
 
   const clearSession = useCallback(() => {
+    disconnectRealtimeSocket();
     setAccessToken(null);
     setUser(null);
     // The next person to sign in must not see cached tickets.
@@ -53,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function signIn(input: LoginInput) {
     const session = await login(input);
 
+    disconnectRealtimeSocket();
     queryClient.clear();
     setAccessToken(session.accessToken);
     setUser(session.user);

@@ -1,7 +1,7 @@
 
 import request from "supertest";
 import bcrypt from "bcryptjs";
-import { UserRole, TicketStatus } from "@prisma/client";
+import { UserRole, TicketStatus, TicketEventType } from "@prisma/client";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 
 import app from "../../app";
@@ -193,6 +193,7 @@ describe("Ticket role-based permissions (NFR-02)", () => {
   afterAll(async () => {
     if (!organizationId) return;
 
+    await prisma.auditLog.deleteMany({ where: { organizationId } });
     await prisma.comment.deleteMany({
       where: { organizationId },
     });
@@ -332,6 +333,49 @@ describe("Ticket role-based permissions (NFR-02)", () => {
       .set("Authorization", `Bearer ${users.resident.token}`);
 
     expect(response.status).toBe(200);
+  });
+
+  it("returns ticket events in chronological order to authorized users", async () => {
+    const olderDate = new Date("2026-01-01T10:00:00.000Z");
+    const newerDate = new Date("2026-01-01T11:00:00.000Z");
+
+    await prisma.ticketEvent.createMany({
+      data: [
+        {
+          organizationId,
+          ticketId: residentTicketId,
+          actorId: users.resident.id,
+          eventType: TicketEventType.STATUS_CHANGED,
+          previousStatus: TicketStatus.NEW,
+          newStatus: TicketStatus.TRIAGED,
+          createdAt: newerDate,
+        },
+        {
+          organizationId,
+          ticketId: residentTicketId,
+          actorId: users.resident.id,
+          eventType: TicketEventType.STATUS_CHANGED,
+          previousStatus: TicketStatus.NEW,
+          newStatus: TicketStatus.NEW,
+          createdAt: olderDate,
+        },
+      ],
+    });
+
+    const response = await request(app)
+      .get(`/api/v1/tickets/${residentTicketId}`)
+      .set("Authorization", `Bearer ${users.resident.token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.events).toHaveLength(2);
+
+    expect(
+      new Date(response.body.data.events[0].createdAt).getTime(),
+    ).toBe(olderDate.getTime());
+
+    expect(
+      new Date(response.body.data.events[1].createdAt).getTime(),
+    ).toBe(newerDate.getTime());
   });
 
   it("denies residents access to another user's ticket", async () => {
