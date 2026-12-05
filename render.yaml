@@ -27,7 +27,7 @@ services:
     region: singapore
     rootDir: Backend
     plan: free
-    buildCommand: npm ci && npx prisma generate && npm run build
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
     startCommand: npm run start:prod
     healthCheckPath: /ready
     envVars:
@@ -84,7 +84,7 @@ services:
     name: deskops-web
     runtime: static
     rootDir: Frontend
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     staticPublishPath: dist
     headers:
       - path: /*
