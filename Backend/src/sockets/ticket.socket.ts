@@ -25,6 +25,10 @@ export function orgStaffRoom(organizationId: string): string {
   return `org:${organizationId}:staff`;
 }
 
+export function userRoom(organizationId: string, userId: string): string {
+  return `user:${organizationId}:${userId}`;
+}
+
 async function canAccessTicket(
   auth: SocketAuthContext,
   ticketId: string,
@@ -109,16 +113,32 @@ export function emitTicketEvent(params: {
     | "ticket:attachment_added";
   payload: Record<string, unknown>;
   internalOnly?: boolean;
+  targetUserIds?: Array<string | null | undefined>;
 }) {
   if (!ioInstance) return;
 
-  const { organizationId, ticketId, event, payload, internalOnly } = params;
+  const {
+    organizationId,
+    ticketId,
+    event,
+    payload,
+    internalOnly,
+    targetUserIds,
+  } = params;
   const eventPayload = {
     ...payload,
     ticketId,
     organizationId,
     emittedAt: new Date().toISOString(),
   };
+
+  const uniqueUserIds = [
+    ...new Set(
+      (targetUserIds ?? []).filter(
+        (id): id is string => typeof id === "string" && id.length > 0,
+      ),
+    ),
+  ];
 
   if (internalOnly) {
     ioInstance
@@ -128,12 +148,19 @@ export function emitTicketEvent(params: {
     return;
   }
 
-  ioInstance
+  let emitter = ioInstance
     .to(ticketPublicRoom(organizationId, ticketId))
-    .to(orgStaffRoom(organizationId))
-    .emit(event, eventPayload);
+    .to(orgStaffRoom(organizationId));
+  for (const uid of uniqueUserIds) {
+    emitter = emitter.to(userRoom(organizationId, uid));
+  }
+  emitter.emit(event, eventPayload);
 
-  ioInstance.to(orgStaffRoom(organizationId)).emit("ticket:updated", {
+  let summaryEmitter = ioInstance.to(orgStaffRoom(organizationId));
+  for (const uid of uniqueUserIds) {
+    summaryEmitter = summaryEmitter.to(userRoom(organizationId, uid));
+  }
+  summaryEmitter.emit("ticket:updated", {
     ticketId,
     organizationId,
     event,

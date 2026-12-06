@@ -8,6 +8,7 @@ import {
   setTechnicianSkillsSchema,
 } from "./technician.validation";
 import * as technicianService from "./technician.service";
+import { recordAuditLog } from "../audit/audit.service";
 
 export async function createSkill(
   req: Request,
@@ -109,6 +110,16 @@ export async function setTechnicianSkills(
       req.params.technicianId as string,
       input.skillIds,
     );
+    await recordAuditLog({
+      organizationId,
+      actorId: req.auth?.userId,
+      actorRole: req.auth?.role,
+      entity: "Technician",
+      entityId: req.params.technicianId as string,
+      action: "TECHNICIAN_SKILLS_UPDATED",
+      newValue: { skillIds: input.skillIds },
+      requestId: req.requestId,
+    });
     return res.status(200).json({ success: true, data: technician });
   } catch (error) {
     return next(error);
@@ -165,6 +176,16 @@ export async function setTechnicianProperties(
       req.params.technicianId as string,
       input.propertyIds,
     );
+    await recordAuditLog({
+      organizationId,
+      actorId: req.auth?.userId,
+      actorRole: req.auth?.role,
+      entity: "Technician",
+      entityId: req.params.technicianId as string,
+      action: "TECHNICIAN_PROPERTIES_UPDATED",
+      newValue: { propertyIds: input.propertyIds },
+      requestId: req.requestId,
+    });
     return res.status(200).json({ success: true, data: technician });
   } catch (error) {
     return next(error);

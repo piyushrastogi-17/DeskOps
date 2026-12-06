@@ -8,6 +8,7 @@ import {
 } from "../../services/storage.service";
 import { env } from "../../config/env";
 import { AppError } from "../../utils/app-error";
+import { recordAuditLog } from "../audit/audit.service";
 
 export async function presignAttachment(
   req: Request,
@@ -96,11 +97,23 @@ export async function deleteAttachment(
 ) {
   try {
     const { organizationId } = req.tenant!;
+    const ticketId = req.params.ticketId as string;
+    const attachmentId = req.params.attachmentId as string;
     await attachmentService.deleteAttachment(
       organizationId,
-      req.params.ticketId as string,
-      req.params.attachmentId as string,
+      ticketId,
+      attachmentId,
     );
+    await recordAuditLog({
+      organizationId,
+      actorId: req.auth?.userId,
+      actorRole: req.auth?.role,
+      entity: "Attachment",
+      entityId: attachmentId,
+      action: "ATTACHMENT_DELETED",
+      newValue: { ticketId },
+      requestId: req.requestId,
+    });
     return res.status(200).json({
       success: true,
       message: "Attachment deleted successfully.",

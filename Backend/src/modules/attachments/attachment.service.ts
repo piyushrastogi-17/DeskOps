@@ -15,6 +15,7 @@ import {
   getPresignedUploadUrl,
 } from "../../services/storage.service";
 import { enqueueThumbnailJob } from "../../queues/thumbnail.queue";
+import { emitTicketEvent } from "../../sockets/ticket.socket";
 import * as attachmentRepository from "./attachment.repository";
 import type { PresignAttachmentInput } from "./attachment.validation";
 
@@ -169,6 +170,17 @@ export async function completeUpload(
     ticketId,
     attachmentId,
   );
+
+  emitTicketEvent({
+    organizationId,
+    ticketId,
+    event: "ticket:attachment_added",
+    payload: {
+      attachmentId,
+      contentType: detectedMime,
+      status: updated?.status ?? AttachmentStatus.READY,
+    },
+  });
 
   return enrichAttachmentWithUrls(updated!);
 }

@@ -28,10 +28,15 @@ function sendError(
   res: Response,
   status: number,
   message: string,
+  code = status === 401 ? "UNAUTHORIZED" : status === 409 ? "CONFLICT" : "VALIDATION_ERROR",
 ) {
   return res.status(status).json({
     success: false,
-    error: { message },
+    error: {
+      code,
+      message,
+      requestId: res.req?.requestId,
+    },
   });
 }
 

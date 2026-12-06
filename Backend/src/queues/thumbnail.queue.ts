@@ -10,6 +10,7 @@ import {
   putObjectBuffer,
 } from "../services/storage.service";
 import { detectFileSignature, isImageMimeType } from "../utils/file-signature";
+import { emitTicketEvent } from "../sockets/ticket.socket";
 
 export const THUMBNAIL_QUEUE_NAME = "attachment-thumbnails";
 export const DEAD_LETTER_QUEUE_NAME = "dead-letter";
@@ -155,13 +156,28 @@ export async function processThumbnailJob(
     },
   });
 
+  emitTicketEvent({
+    organizationId: payload.organizationId,
+    ticketId: payload.ticketId,
+    event: "ticket:attachment_added",
+    payload: {
+      attachmentId: payload.attachmentId,
+      status: AttachmentStatus.READY,
+      hasThumbnail: true,
+    },
+  });
+
   return { thumbnailKey, skipped: false };
 }
 
 export async function enqueueThumbnailJob(
   payload: ThumbnailJobPayload,
+  options?: { isReplay?: boolean },
 ): Promise<{ mode: "bullmq" | "inline"; jobId: string }> {
-  const jobId = `thumb-${payload.organizationId}-${payload.attachmentId}`;
+  const baseJobId = `thumb-${payload.organizationId}-${payload.attachmentId}`;
+  const jobId = options?.isReplay
+    ? `${baseJobId}-replay-${Date.now()}`
+    : baseJobId;
   const queue = env.NODE_ENV === "test" ? null : getThumbnailQueue();
 
   if (queue) {

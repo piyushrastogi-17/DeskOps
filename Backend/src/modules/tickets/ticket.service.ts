@@ -125,6 +125,7 @@ export async function transitionTicket(
       organizationId,
       ticketId: updated.id,
       event: "ticket:status_changed",
+      targetUserIds: [updated.assignedToId, updated.createdById],
       payload: {
         ticketId: updated.id,
         status: updated.status,
@@ -170,6 +171,7 @@ export async function assignTicket(
       organizationId,
       ticketId: updated.id,
       event: "ticket:assigned",
+      targetUserIds: [updated.assignedToId, updated.createdById],
       payload: {
         ticketId: updated.id,
         status: updated.status,
@@ -219,6 +221,7 @@ export async function mergeTickets(
       organizationId,
       ticketId: duplicateTicketId,
       event: "ticket:merged",
+      targetUserIds: [merged.assignedToId, merged.createdById],
       payload: {
         duplicateTicketId,
         originalTicketId,

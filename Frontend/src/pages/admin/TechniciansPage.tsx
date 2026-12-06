@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Navigate } from "react-router-dom";
 
 import { Button } from "../../components/ui/Button";
 import { useAuth } from "../../context/auth";
@@ -20,6 +21,8 @@ export function TechniciansPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const isAdmin = user?.role === "ORGANIZATION_ADMIN";
+  const isStaff =
+    user?.role === "ORGANIZATION_ADMIN" || user?.role === "SERVICE_DESK";
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [skillName, setSkillName] = useState("");
@@ -28,18 +31,25 @@ export function TechniciansPage() {
   const [newUserPassword, setNewUserPassword] = useState("");
   const [newUserRole, setNewUserRole] = useState<UserRole>("TECHNICIAN");
 
-  const skillsQuery = useQuery({ queryKey: ["skills"], queryFn: listSkills });
+  const skillsQuery = useQuery({
+    queryKey: ["skills"],
+    queryFn: listSkills,
+    enabled: isStaff,
+  });
   const propertiesQuery = useQuery({
     queryKey: ["properties"],
     queryFn: listProperties,
+    enabled: isStaff,
   });
   const techniciansQuery = useQuery({
     queryKey: ["technicians"],
     queryFn: () => listTechnicians(),
+    enabled: isStaff,
   });
   const usersQuery = useQuery({
     queryKey: ["users"],
     queryFn: () => listUsers(),
+    enabled: isStaff,
   });
 
   const addSkillMutation = useMutation({
@@ -111,6 +121,10 @@ export function TechniciansPage() {
           : "Could not update property coverage.",
       ),
   });
+
+  if (!isStaff) {
+    return <Navigate to="/tickets" replace />;
+  }
 
   const skills = skillsQuery.data ?? [];
   const properties = propertiesQuery.data ?? [];

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Navigate } from "react-router-dom";
 
 import { Button } from "../../components/ui/Button";
 import { useAuth } from "../../context/auth";
@@ -17,6 +18,8 @@ export function PropertiesPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const isAdmin = user?.role === "ORGANIZATION_ADMIN";
+  const isStaff =
+    user?.role === "ORGANIZATION_ADMIN" || user?.role === "SERVICE_DESK";
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [propName, setPropName] = useState("");
@@ -34,14 +37,17 @@ export function PropertiesPage() {
   const propertiesQuery = useQuery({
     queryKey: ["properties"],
     queryFn: listProperties,
+    enabled: isStaff,
   });
   const unitsQuery = useQuery({
     queryKey: ["units"],
     queryFn: () => listUnits(),
+    enabled: isStaff,
   });
   const residentsQuery = useQuery({
     queryKey: ["residents"],
     queryFn: listResidents,
+    enabled: isStaff,
   });
 
   const addProperty = useMutation({
@@ -101,6 +107,10 @@ export function PropertiesPage() {
         err instanceof ApiError ? err.message : "Could not add resident.",
       ),
   });
+
+  if (!isStaff) {
+    return <Navigate to="/tickets" replace />;
+  }
 
   const properties = propertiesQuery.data ?? [];
   const units = unitsQuery.data ?? [];

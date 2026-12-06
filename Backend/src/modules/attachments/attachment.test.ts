@@ -168,11 +168,21 @@ describe("FR-1.04 Attachments, magic-byte validation, thumbnails & NFR-06 DLQ", 
       .set("Authorization", `Bearer ${orgBToken}`);
     expect(crossDownload.status).toBe(404);
 
-    // Admin can delete attachment
+    // Admin can delete attachment and it is recorded in the audit trail
     const adminDelete = await request(app)
       .delete(`/api/v1/tickets/${orgATicketId}/attachments/${attachment.id}`)
       .set("Authorization", `Bearer ${orgAToken}`);
     expect(adminDelete.status).toBe(200);
+
+    const deleteAudit = await prisma.auditLog.findFirst({
+      where: {
+        organizationId: orgAId,
+        entity: "Attachment",
+        entityId: attachment.id,
+        action: "ATTACHMENT_DELETED",
+      },
+    });
+    expect(deleteAudit).not.toBeNull();
   });
 
   it("supports valid PDF upload and rejects spoofed files disguised as PNG", async () => {

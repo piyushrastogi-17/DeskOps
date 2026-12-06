@@ -156,6 +156,10 @@ export function TicketListPage() {
   const [priorityFilter, setPriorityFilter] = useState<TicketPriority | "">("");
   const [propertyFilter, setPropertyFilter] = useState<string>("");
   const [search, setSearch] = useState<string>("");
+  const [cursorStack, setCursorStack] = useState<string[]>([]);
+  const currentCursor = cursorStack[cursorStack.length - 1];
+
+  const resetPagination = () => setCursorStack([]);
 
   const propertiesQuery = useQuery({
     queryKey: ["properties"],
@@ -163,14 +167,22 @@ export function TicketListPage() {
   });
 
   const tickets = useQuery({
-    queryKey: ["tickets", statusFilter, priorityFilter, propertyFilter, search],
+    queryKey: [
+      "tickets",
+      statusFilter,
+      priorityFilter,
+      propertyFilter,
+      search,
+      currentCursor ?? "",
+    ],
     queryFn: () =>
       listTickets({
         status: statusFilter || undefined,
         priority: priorityFilter || undefined,
         propertyId: propertyFilter || undefined,
         search: search.trim() || undefined,
-        limit: 50,
+        cursor: currentCursor,
+        limit: 25,
       }),
   });
 
@@ -237,13 +249,19 @@ export function TicketListPage() {
           aria-label="Search tickets"
           placeholder="Search title, description, token..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            resetPagination();
+          }}
           className="rounded-lg border border-border px-3 py-2 text-sm lg:col-span-2"
         />
         <select
           aria-label="Filter by status"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as TicketStatus | "")}
+          onChange={(e) => {
+            setStatusFilter(e.target.value as TicketStatus | "");
+            resetPagination();
+          }}
           className="rounded-lg border border-border px-3 py-2 text-sm"
         >
           <option value="">All statuses</option>
@@ -256,9 +274,10 @@ export function TicketListPage() {
         <select
           aria-label="Filter by priority"
           value={priorityFilter}
-          onChange={(e) =>
-            setPriorityFilter(e.target.value as TicketPriority | "")
-          }
+          onChange={(e) => {
+            setPriorityFilter(e.target.value as TicketPriority | "");
+            resetPagination();
+          }}
           className="rounded-lg border border-border px-3 py-2 text-sm"
         >
           <option value="">All priorities</option>
@@ -271,7 +290,10 @@ export function TicketListPage() {
         <select
           aria-label="Filter by property"
           value={propertyFilter}
-          onChange={(e) => setPropertyFilter(e.target.value)}
+          onChange={(e) => {
+            setPropertyFilter(e.target.value);
+            resetPagination();
+          }}
           className="rounded-lg border border-border px-3 py-2 text-sm"
         >
           <option value="">All properties</option>
@@ -290,6 +312,7 @@ export function TicketListPage() {
                 setPriorityFilter("");
                 setPropertyFilter("");
                 setSearch("");
+                resetPagination();
               }}
               className="text-sm font-semibold text-primary-600 hover:underline"
             >
@@ -330,6 +353,30 @@ export function TicketListPage() {
         <>
           <TicketTable tickets={items} />
           <TicketCards tickets={items} />
+          {(cursorStack.length > 0 || tickets.data.pagination.hasMore) && (
+            <div className="flex items-center justify-between rounded-xl bg-surface px-4 py-3 text-sm shadow-sm">
+              <span className="text-muted">Page {cursorStack.length + 1}</span>
+              <div className="flex gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={cursorStack.length === 0}
+                  onClick={() => setCursorStack((prev) => prev.slice(0, -1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={!tickets.data.pagination.hasMore || !tickets.data.pagination.nextCursor}
+                  onClick={() => {
+                    const next = tickets.data?.pagination.nextCursor;
+                    if (next) setCursorStack((prev) => [...prev, next]);
+                  }}
+                >
+                  Next page
+                </Button>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

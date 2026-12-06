@@ -8,7 +8,11 @@ export function requireTenant(
   if (!req.auth?.organizationId) {
     return res.status(403).json({
       success: false,
-      error: { message: "Organization context is required." },
+      error: {
+        code: "TENANT_REQUIRED",
+        message: "Organization context is required.",
+        requestId: req.requestId,
+      },
     });
   }
 

@@ -107,10 +107,14 @@ app.get("/ready", readyHandler);
 app.get("/api/v1/ready", readyHandler);
 
 // OpenAPI / Swagger UI (NFR-04)
-app.get("/docs/openapi.json", (_req, res) => {
-  res.status(200).json(openApiSpec);
-});
-app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiSpec));
+// OpenAPI / Swagger UI (Development only)
+if (process.env.NODE_ENV !== "production") {
+  app.get("/docs/openapi.json", (_req, res) => {
+    res.status(200).json(openApiSpec);
+  });
+
+  app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiSpec));
+}
 
 // Versioned REST API (/api/v1)
 app.use("/api/v1/auth", authRoutes);

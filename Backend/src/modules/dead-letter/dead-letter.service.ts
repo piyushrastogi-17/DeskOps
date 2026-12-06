@@ -1,4 +1,4 @@
-import { DeadLetterStatus } from "@prisma/client";
+import { AttachmentStatus, DeadLetterStatus } from "@prisma/client";
 import prisma from "../../config/database";
 import { AppError } from "../../utils/app-error";
 import {
@@ -42,7 +42,17 @@ export async function replayDeadLetterJob(
     if (payload.organizationId !== organizationId) {
       throw new AppError("Dead-letter job not found.", 404);
     }
-    await enqueueThumbnailJob(payload);
+    await prisma.attachment.updateMany({
+      where: {
+        id: payload.attachmentId,
+        organizationId,
+      },
+      data: {
+        status: AttachmentStatus.PROCESSING,
+        failureReason: null,
+      },
+    });
+    await enqueueThumbnailJob(payload, { isReplay: true });
   }
 
   const updated = await prisma.deadLetterJob.update({

@@ -237,4 +237,54 @@ describe("FR-1.06 Real-time updates via Socket.io (auth, RBAC & tenant isolation
       adminSocket.close();
     }
   });
+
+  it("delivers real-time ticket:assigned notification directly to the assigned technician without joining the ticket room", async () => {
+    const passwordHash = await bcrypt.hash(password, 10);
+    const tech = await prisma.user.create({
+      data: {
+        organizationId: orgAId,
+        name: "Socket Technician",
+        email: `sock-tech-${crypto.randomUUID()}@test.com`,
+        passwordHash,
+        role: UserRole.TECHNICIAN,
+      },
+    });
+    const techLogin = await request(app).post("/api/v1/auth/login").send({
+      organizationId: orgAId,
+      email: tech.email,
+      password,
+    });
+    const techSocket = await connectClient(techLogin.body.data.accessToken);
+    const orgBSocket = await connectClient(orgBAdminToken);
+
+    try {
+      let orgBReceived = false;
+      orgBSocket.on("ticket:assigned", () => {
+        orgBReceived = true;
+      });
+
+      const techAssignedPromise = new Promise<{
+        ticketId: string;
+        assignedToId: string;
+      }>((resolve) => {
+        techSocket.once("ticket:assigned", resolve);
+      });
+
+      const assignRes = await request(app)
+        .patch(`/api/v1/tickets/${orgATicketId}/assign`)
+        .set("Authorization", `Bearer ${orgAAdminToken}`)
+        .send({ technicianId: tech.id });
+      expect(assignRes.status).toBe(200);
+
+      const received = await techAssignedPromise;
+      expect(received.ticketId).toBe(orgATicketId);
+      expect(received.assignedToId).toBe(tech.id);
+
+      await new Promise((r) => setTimeout(r, 150));
+      expect(orgBReceived).toBe(false);
+    } finally {
+      techSocket.close();
+      orgBSocket.close();
+    }
+  });
 });

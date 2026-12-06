@@ -74,6 +74,16 @@ export async function updateProperty(
       req.params.propertyId as string,
       input,
     );
+    await recordAuditLog({
+      organizationId,
+      actorId: req.auth?.userId,
+      actorRole: req.auth?.role,
+      entity: "Property",
+      entityId: property.id,
+      action: "PROPERTY_UPDATED",
+      newValue: input,
+      requestId: req.requestId,
+    });
     return res.status(200).json({ success: true, data: property });
   } catch (error) {
     return next(error);

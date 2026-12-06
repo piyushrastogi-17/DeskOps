@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { createUnitSchema, updateUnitSchema } from "./unit.validation";
 import * as unitService from "./unit.service";
+import { recordAuditLog } from "../audit/audit.service";
 
 export async function createUnit(
   req: Request,
@@ -11,6 +12,16 @@ export async function createUnit(
     const input = createUnitSchema.parse(req.body);
     const { organizationId } = req.tenant!;
     const unit = await unitService.createUnit(organizationId, input);
+    await recordAuditLog({
+      organizationId,
+      actorId: req.auth?.userId,
+      actorRole: req.auth?.role,
+      entity: "Unit",
+      entityId: unit.id,
+      action: "UNIT_CREATED",
+      newValue: { propertyId: unit.propertyId, label: unit.label, floor: unit.floor },
+      requestId: req.requestId,
+    });
     return res.status(201).json({ success: true, data: unit });
   } catch (error) {
     return next(error);
@@ -63,6 +74,16 @@ export async function updateUnit(
       req.params.unitId as string,
       input,
     );
+    await recordAuditLog({
+      organizationId,
+      actorId: req.auth?.userId,
+      actorRole: req.auth?.role,
+      entity: "Unit",
+      entityId: unit.id,
+      action: "UNIT_UPDATED",
+      newValue: input,
+      requestId: req.requestId,
+    });
     return res.status(200).json({ success: true, data: unit });
   } catch (error) {
     return next(error);

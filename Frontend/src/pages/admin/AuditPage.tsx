@@ -20,6 +20,7 @@ export function AuditPage() {
   const queryClient = useQueryClient();
   const [entityFilter, setEntityFilter] = useState("");
   const [replayNotice, setReplayNotice] = useState<string | null>(null);
+  const [replayError, setReplayError] = useState<string | null>(null);
 
   const auditQuery = useQuery({
     queryKey: ["audit-logs", entityFilter],
@@ -40,11 +41,18 @@ export function AuditPage() {
   const replayMutation = useMutation({
     mutationFn: (jobId: string) => replayDeadLetterJob(jobId),
     onSuccess: async () => {
+      setReplayError(null);
       setReplayNotice("Dead-letter job replayed into its queue.");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["dead-letter-jobs"] }),
         queryClient.invalidateQueries({ queryKey: ["audit-logs"] }),
       ]);
+    },
+    onError: (err) => {
+      setReplayNotice(null);
+      setReplayError(
+        err instanceof Error ? err.message : "Failed to replay dead-letter job.",
+      );
     },
   });
 
@@ -66,6 +74,11 @@ export function AuditPage() {
           {replayNotice}
         </p>
       )}
+      {replayError && (
+        <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-danger">
+          {replayError}
+        </p>
+      )}
 
       {/* Audit Log (NFR-09) */}
       <section className="rounded-xl bg-surface p-6 shadow-sm">
@@ -80,10 +93,21 @@ export function AuditPage() {
             <option value="">All entities</option>
             <option value="Ticket">Ticket</option>
             <option value="Comment">Comment</option>
+            <option value="Attachment">Attachment</option>
             <option value="Property">Property</option>
+            <option value="Unit">Unit</option>
+            <option value="Resident">Resident</option>
+            <option value="Technician">Technician</option>
+            <option value="User">User</option>
             <option value="DeadLetterJob">DeadLetterJob</option>
           </select>
         </div>
+
+        {auditQuery.isError && (
+          <p role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-danger">
+            Could not load audit trail. Please refresh.
+          </p>
+        )}
 
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -138,6 +162,12 @@ export function AuditPage() {
         <h2 className="text-lg font-semibold">
           Dead-Letter Queue ({dlqJobs.length})
         </h2>
+        {auditQuery.isError && (
+          <p role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-danger">
+            Could not load audit trail. Please refresh.
+          </p>
+        )}
+
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border text-muted">
