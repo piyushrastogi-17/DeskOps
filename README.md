@@ -88,6 +88,35 @@ npm run lint
 npm run build
 npm run test:e2e
 ```
+# 🔐 Demo Login Credentials
+
+Use the following credentials to explore the project dashboard.
+
+## 🌐 Live Project
+[Open Project Dashboard](https://deskops-web.onrender.com)
+
+## 👤 Local Login Credentials
+
+| Field | Details |
+|---|---|
+| Organization ID | 5ce54278-f4a0-4437-bbbb-217429030d11 |
+| Email | admin@haldora-sample.local |
+| Password | DeskOpsSample123! |
+
+## 📝 Instructions
+
+1. Open the live project URL.
+2. Enter the Organization ID.
+3. Enter the Email Address.
+4. Enter the Password.
+5. Click on Login to access the dashboard.
+
+## ⚠️ Important Notes
+
+- These are demo credentials created specifically for project evaluation.
+- Use these credentials only for exploring the demo dashboard.
+- Do not use personal or production credentials.
+- Demo account data may be reset periodically.
 
 ---
 
